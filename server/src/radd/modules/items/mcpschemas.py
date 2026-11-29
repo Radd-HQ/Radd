@@ -250,6 +250,23 @@ def update_item_schema(
             "key": key_property(),
             "title": {"type": "string"},
             **_item_write_properties(custom_field_properties or {}),
+            "description_append": {
+                "type": "string",
+                "description": "Markdown added to the end of the stored description; "
+                "send only the new text. Not combined with description.",
+            },
+            "description_replace": {
+                "type": "object",
+                "properties": {
+                    "old": {"type": "string", "description": "Passage as stored; must occur once."},
+                    "new": {"type": "string", "description": "Replacement; empty deletes it."},
+                },
+                "required": ["old", "new"],
+                "additionalProperties": False,
+                "description": "Swap one passage of the stored description, so a long "
+                "description is not resent. Applied before description_append. "
+                "Not combined with description.",
+            },
         },
         ["key"],
     )

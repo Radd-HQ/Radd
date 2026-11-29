@@ -255,9 +255,38 @@ async def _create_item(session: AsyncSession, actor: User, args: Mapping[str, An
     return receipt(read)
 
 
+def _patch_description(current: str, args: Mapping[str, Any]) -> str:
+    """description_replace then description_append applied to the stored text, so
+    the caller sends the change instead of the whole description."""
+    if args.get("description") is not None:
+        raise ValueError("Send description, or description_replace/description_append, not both.")
+    text = current or ""
+    spec = args.get("description_replace")
+    if spec is not None:
+        old, new = spec.get("old"), spec.get("new")
+        if not isinstance(old, str) or not old or not isinstance(new, str):
+            raise ValueError('description_replace needs {"old": "<text>", "new": "<text>"}, '
+                             "with a non-empty old.")
+        first = text.find(old)
+        if first < 0:
+            raise ValueError("description_replace: old text not found in the description. "
+                             "Read the item and copy the passage as stored.")
+        if text.find(old, first + 1) >= 0:  # find, not count: count skips overlapping matches
+            raise ValueError("description_replace: old text occurs more than once in the "
+                             "description. Add surrounding text to make it unique.")
+        text = text[:first] + new + text[first + len(old):]
+    if args.get("description_append") is not None:
+        text += str(args["description_append"])
+    return text
+
+
 async def _update_item(session: AsyncSession, actor: User, args: Mapping[str, Any]) -> Any:
     current = await items_service.get_item_by_key(session, str(args["key"]), actor=actor)
     values = _item_write_fields(args)
+    if args.get("description_replace") is not None or args.get("description_append") is not None:
+        values["description"] = _patch_description(current.description, args)
+        # RADD-1539: a description that changed since this read is refused, not overwritten.
+        values["description_version"] = current.description_version
     if args.get("state") is not None:
         values["state_id"] = await _state_id(session, current.project_id, str(args["state"]))
     if "assignee_email" in args:  # present-and-null clears the assignee
