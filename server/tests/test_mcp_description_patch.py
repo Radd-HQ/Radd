@@ -14,6 +14,9 @@ from radd.modules.items.filters import DescriptionConflict
 from radd.modules.items.mcpschemas import update_item_schema
 from radd.modules.items.schemas import ItemCreate, ItemUpdate
 from radd.modules.items.service import create_item, find_item_by_key
+from radd.modules.mcp.protocol import JsonRpcRequest
+from radd.modules.mcp.router import handle_request
+from radd.modules.mcp.types import McpMethod
 from radd.modules.projects import service as projects_service
 from radd.modules.projects.schemas import ProjectCreate
 
@@ -140,3 +143,46 @@ def test_schema_accepts_the_patch_options_and_rejects_a_bad_spec():
         validate_arguments(
             "update_item", schema, {"key": "TD-1", "description_replace": {"old": "a"}}
         )
+
+
+async def _call(db, admin, arguments):
+    request = JsonRpcRequest(
+        method=McpMethod.TOOLS_CALL,
+        params={"name": "update_item", "arguments": arguments},
+        id=1,
+    )
+    return await handle_request(db, admin, request)
+
+
+# The dispatcher rolls the session back on a refusal, so each test ends at its refusal.
+
+
+async def test_a_failed_match_is_a_tool_error_through_the_dispatcher(db):
+    admin, key = await _item(db)
+    refused = await _call(
+        db, admin, {"key": key, "description_replace": {"old": "zzz", "new": "x"}}
+    )
+    assert refused["isError"] is True
+    assert "not found" in refused["content"][0]["text"]
+
+
+async def test_a_stale_read_is_a_tool_error_through_the_dispatcher(db, monkeypatch):
+    admin, key = await _item(db)
+    stale = await items_service.get_item_by_key(db, key, actor=admin)
+    await items_service.update_item(
+        db, stale.id, ItemUpdate(description=BODY + "someone else\n"), actor=admin
+    )
+
+    async def read_before_the_edit(*_, **__):
+        return stale
+
+    monkeypatch.setattr(items_service, "get_item_by_key", read_before_the_edit)
+    conflict = await _call(db, admin, {"key": key, "description_append": "mine"})
+    assert conflict["isError"] is True
+
+
+async def test_a_patch_is_applied_through_the_dispatcher(db):
+    admin, key = await _item(db)
+    applied = await _call(db, admin, {"key": key, "description_append": "ok"})
+    assert applied["isError"] is False
+    assert await _stored(db, key) == BODY + "ok"
