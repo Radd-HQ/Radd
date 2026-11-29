@@ -425,7 +425,9 @@ CREATE_ITEM = McpToolSpec(
 UPDATE_ITEM = McpToolSpec(
     name="update_item",
     description="Update fields of an existing work item (omitted fields are "
-    "unchanged; custom_fields merge into existing values).",
+    "unchanged; custom_fields merge into existing values). To change part of a "
+    "long description, send description_replace or description_append; send the "
+    "full description only when rewriting most of it.",
     input_schema=update_item_schema(),
     input_schema_builder=update_item_schema,
     handler=_update_item,
