@@ -16,6 +16,7 @@ import {
 } from "../lib/constants";
 import { formatDuration } from "../lib/duration";
 import { useDurationConfig, usePeek, usePermissions, useCurrentUser } from "../lib/hooks";
+import { useCan } from "../lib/can";
 import { instanceConfigQuery, reviewTeamsQuery, timesheetQuery, usersQuery, workCategoriesQuery } from "../lib/queries";
 import {
   Permission,
@@ -148,6 +149,8 @@ export function TimesheetReport() {
     }
   }
   const [logging, setLogging] = useState(false);
+  // General time needs worklog.write on SOME project, so the question is cross-project (RADD-1592).
+  const logGate = useCan()(Permission.worklogWrite, { anyProject: true, verb: "log time" });
 
   return (
     <div className="flex h-full flex-col">
@@ -211,7 +214,7 @@ export function TimesheetReport() {
             {formatDuration(timesheet.data?.total_seconds ?? 0, durationConfig)}
           </span>
         </span>
-        <Button onClick={() => setLogging(true)}>
+        <Button onClick={() => setLogging(true)} {...logGate.props}>
           <Plus size={14} aria-hidden />
           Log time
         </Button>

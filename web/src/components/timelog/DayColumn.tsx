@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { formatIso } from "@radd/plugin-sdk";
 import { api } from "../../lib/api";
+import type { Gate } from "../../lib/can";
 import { ApiPath } from "../../lib/constants";
 import type { SearchResponse, TimesheetEntry } from "../../lib/types";
 import { DROP_SECONDS, DayLoad, durationText, type DayLoadValue } from "./model";
@@ -34,6 +35,8 @@ interface DayProps {
   load: DayLoadValue;
   dragged: Dragged | null;
   actions: WeekActions;
+  /** May this person log time at all (RADD-1592). */
+  logGate: Gate;
   onDrag: (dragged: Dragged | null) => void;
 }
 
@@ -122,7 +125,8 @@ export function DayColumn(props: DayProps) {
             type="button"
             onClick={() => setAdding(true)}
             data-add
-            className="mt-auto flex items-center justify-center gap-1 rounded-md border border-dashed border-subtle py-1 text-meta text-fg-muted hover:border-strong hover:text-fg cursor-pointer"
+            {...props.logGate.props}
+            className="mt-auto flex items-center justify-center gap-1 rounded-md border border-dashed border-subtle py-1 text-meta text-fg-muted enabled:cursor-pointer enabled:hover:border-strong enabled:hover:text-fg disabled:cursor-not-allowed"
           >
             <Plus size={12} aria-hidden /> Add
           </button>

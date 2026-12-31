@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode, type Ref } from "react";
 import { MoreHorizontal } from "lucide-react";
+import type { Gate } from "../lib/can";
 
 /**
  * Trigger-anchored action menu (the "⋯"/chevron companion to ContextMenu):
@@ -18,6 +19,9 @@ export type DropdownMenuItem =
       onSelect: () => void;
       danger?: boolean;
       disabled?: boolean;
+      /** The `useCan` verdict behind this action: disables it, says why on hover, and declares the
+       *  permission to the restricted-access proof. */
+      gate?: Gate;
     }
   | { kind: "separator" };
 
@@ -143,25 +147,28 @@ export function DropdownMenu({
             widthClass
           }
         >
-          {items.map((item, index) =>
-            item.kind === "separator" ? (
-              <li key={`sep-${index}`} className="my-1 h-px bg-subtle" aria-hidden />
-            ) : (
+          {items.map((item, index) => {
+            if (item.kind === "separator") {
+              return <li key={`sep-${index}`} className="my-1 h-px bg-subtle" aria-hidden />;
+            }
+            const disabled = Boolean(item.disabled || item.gate?.props.disabled);
+            return (
               <li key={item.label}>
                 <button
                   type="button"
                   role="menuitem"
-                  disabled={item.disabled}
+                  {...item.gate?.props}
+                  disabled={disabled}
                   onClick={() => {
                     item.onSelect();
                     close();
                   }}
                   className={
                     "flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-row " +
-                    (item.disabled
+                    (disabled
                       ? "cursor-not-allowed text-fg-faint "
                       : "cursor-pointer hover:bg-overlay focus-visible:bg-overlay focus-visible:outline-none ") +
-                    (item.danger && !item.disabled ? "text-red-400" : "text-fg")
+                    (item.danger && !disabled ? "text-red-400" : "text-fg")
                   }
                 >
                   {item.icon ? (
@@ -172,8 +179,8 @@ export function DropdownMenu({
                   <span className="flex-1 truncate">{item.label}</span>
                 </button>
               </li>
-            ),
-          )}
+            );
+          })}
         </ul>
       )}
     </div>

@@ -3,11 +3,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { ErrorText, errorMessage, formatIso, todayIso } from "@radd/plugin-sdk";
 import { api } from "../../lib/api";
+import { useCan } from "../../lib/can";
 import { ApiPath, apiItemWorklogsPath, apiWorklogPath } from "../../lib/constants";
 import { useCurrentUser, usePeek } from "../../lib/hooks";
 import { myTicketsQuery, timesheetQuery, workCategoriesQuery } from "../../lib/queries";
 import { pushToast } from "../../lib/toast";
-import type { SearchResponse, Timesheet, TimesheetEntry } from "../../lib/types";
+import { Permission, type SearchResponse, type Timesheet, type TimesheetEntry } from "../../lib/types";
 import { Button } from "../Button";
 import { QueryError } from "../QueryError";
 import { Spinner } from "../Spinner";
@@ -31,6 +32,8 @@ const FIND_MAX = 8;
 export function TimeLogCalendar({ anchor, onAnchor }: { anchor: string; onAnchor: (iso: string) => void }) {
   const me = useCurrentUser();
   const client = useQueryClient();
+  // Time can be logged on SOME project, or this week is only for reading (RADD-1592).
+  const logGate = useCan()(Permission.worklogWrite, { anyProject: true, verb: "log time" });
   const { open: openPeek } = usePeek();
   const [dragged, setDragged] = useState<Dragged | null>(null);
   const [filter, setFilter] = useState("");
@@ -142,24 +145,28 @@ export function TimeLogCalendar({ anchor, onAnchor }: { anchor: string; onAnchor
 
   return (
     <div className="flex flex-col gap-3" data-timelog-calendar>
-      <div className="flex flex-col gap-3 lg:flex-row">
-        <TicketTray
-          title="My tickets"
-          hint={mine.isPending ? "Loading…" : "Issues assigned to you, or that you logged time on or worked on lately, show up here"}
-          tickets={tickets.filter(matches)}
-          found={needle.length >= FIND_MIN_CHARS ? found : []}
-          day={targetLabel}
-          filter={filter}
-          onFilter={setFilter}
-          onLog={(ticket, seconds) => actions.log({ ticket }, target, seconds)}
-          onDrag={setDragged}
-          onPeek={openPeek}
-        />
-        <CategoryTray
-          categories={(categories.data ?? []).filter((category) => !category.archived)}
-          onDrag={setDragged}
-        />
-      </div>
+      {logGate.allowed ? (
+        <div className="flex flex-col gap-3 lg:flex-row">
+          <TicketTray
+            title="My tickets"
+            hint={mine.isPending ? "Loading…" : "Issues assigned to you, or that you logged time on or worked on lately, show up here"}
+            tickets={tickets.filter(matches)}
+            found={needle.length >= FIND_MIN_CHARS ? found : []}
+            day={targetLabel}
+            filter={filter}
+            onFilter={setFilter}
+            onLog={(ticket, seconds) => actions.log({ ticket }, target, seconds)}
+            onDrag={setDragged}
+            onPeek={openPeek}
+          />
+          <CategoryTray
+            categories={(categories.data ?? []).filter((category) => !category.archived)}
+            onDrag={setDragged}
+          />
+        </div>
+      ) : (
+        <p className="text-row text-fg-secondary">{logGate.reason}</p>
+      )}
       {mine.isError && <ErrorText error={mine.error} />}
 
       <div className="flex flex-wrap items-center gap-2">
@@ -180,13 +187,15 @@ export function TimeLogCalendar({ anchor, onAnchor }: { anchor: string; onAnchor
           Week total: <span className="font-semibold tabular-nums text-heading">{durationText(total)}</span>
         </span>
       </div>
-      <p className="text-meta text-fg-muted">
-        Type a duration beside a ticket and press Enter to log it on the highlighted day; click a
-        day's name to highlight another. Or drag a ticket onto a day to log an hour. Drag a card to another day to move it, with Ctrl or
-        Alt held to copy it. Pull a card's bottom edge to change its duration, or double-click the
-        duration to type one; double-click the card for a note. With a card focused: + and − change
-        it by 15 minutes, Enter edits the duration, N the note, Delete removes it.
-      </p>
+      {logGate.allowed && (
+        <p className="text-meta text-fg-muted">
+          Type a duration beside a ticket and press Enter to log it on the highlighted day; click a
+          day's name to highlight another. Or drag a ticket onto a day to log an hour. Drag a card to another day to move it, with Ctrl or
+          Alt held to copy it. Pull a card's bottom edge to change its duration, or double-click the
+          duration to type one; double-click the card for a note. With a card focused: + and − change
+          it by 15 minutes, Enter edits the duration, N the note, Delete removes it.
+        </p>
+      )}
 
       <div className="flex gap-2 overflow-x-auto pb-2" role="group" aria-label="Week">
         {days.map((day) => {
@@ -210,6 +219,7 @@ export function TimeLogCalendar({ anchor, onAnchor }: { anchor: string; onAnchor
               })}
               dragged={dragged}
               actions={actions}
+              logGate={logGate}
               onDrag={setDragged}
             />
           );

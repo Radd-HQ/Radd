@@ -96,6 +96,14 @@ export function ItemDetailBody({ project, item }: ItemDetailBodyProps) {
     project,
     verb: archived ? "unarchive this issue" : "archive this issue",
   });
+  // Clone makes a NEW issue in this project; converting rewrites THIS one, so its per-row verdict
+  // (RADD-842) counts too (RADD-1592).
+  const cloneGate = can(Permission.itemCreate, { project, verb: "clone issues in this project" });
+  const convertGate = can(Permission.itemUpdate, {
+    project,
+    verb: "convert this issue",
+    unless: { when: !writ.canEdit, reason: writ.reasonFor("kind") },
+  });
   // Epic progress (spec 76): the rollup batch for just this item. Fetched for
   // ANY item that has children, not only epics — the subtask checklist shows
   // "2/5 done" and without the rollup it could only ever say 0 (RADD-660).
@@ -191,7 +199,7 @@ export function ItemDetailBody({ project, item }: ItemDetailBodyProps) {
   return (
     <ReadingPaneContext.Provider value={pane.open}>
       <header className="flex shrink-0 flex-wrap items-center gap-2 border-b border-subtle px-4 py-3 sm:px-5">
-        {item.kind === ItemKind.subtask ? (
+        {item.kind === ItemKind.subtask || !authenticated ? (
           <KindBadge kind={item.kind} withLabel />
         ) : (
           <DropdownMenu
@@ -214,8 +222,9 @@ export function ItemDetailBody({ project, item }: ItemDetailBodyProps) {
                 ref={ref}
                 onClick={toggle}
                 aria-expanded={open}
-                title="Convert kind — a refusal names what blocks it"
-                className="cursor-pointer rounded-md outline-focus hover:opacity-80"
+                {...convertGate.props}
+                title={convertGate.allowed ? "Convert kind — a refusal names what blocks it" : convertGate.reason}
+                className="cursor-pointer rounded-md outline-focus hover:opacity-80 disabled:cursor-not-allowed disabled:hover:opacity-100"
               >
                 <KindBadge kind={item.kind} withLabel />
               </button>
@@ -305,7 +314,7 @@ export function ItemDetailBody({ project, item }: ItemDetailBodyProps) {
               kind: "action",
               label: archived ? "Unarchive" : "Archive",
               icon: archived ? ArchiveRestore : Archive,
-              disabled: !archiveGate.allowed,
+              gate: archiveGate,
               onSelect: () => archiveItem.mutate({ itemId: item.id, archived: !archived }),
             },
             {
@@ -313,6 +322,7 @@ export function ItemDetailBody({ project, item }: ItemDetailBodyProps) {
               label: cloneItem.isPending ? "Cloning…" : "Clone",
               icon: CopyPlus,
               disabled: cloneItem.isPending,
+              gate: cloneGate,
               onSelect: () =>
                 cloneItem.mutate(
                   { itemId: item.id },
