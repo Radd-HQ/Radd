@@ -523,6 +523,12 @@ class Settings(BaseSettings):
         "the subject)."
     )
     mail_outbound_poll_seconds: float = 5.0
+    # RADD-1048, Settings → Email overrides both. The copy of each inbound message kept as
+    # it arrived is deleted once it is this many days old (0 keeps none); with the cleanup
+    # off, every copy is kept for good.
+    mail_raw_cleanup: bool = True
+    mail_raw_retention_days: int = 30
+    mail_raw_sweep_seconds: float = 3600.0
     # HTTPS ingest (RADD-953): the Cloudflare Email Worker's signing secret. EMPTY REJECTS ALL.
     email_ingest_secret: str = ""
     # The address mail is accepted for. Informational for now — it is what the

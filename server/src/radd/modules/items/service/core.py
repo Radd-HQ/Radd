@@ -23,7 +23,7 @@ from radd.hooks import hooks
 
 from ..enums import FINISHED_CATEGORIES, ItemEntity, ItemEvent, ItemKind, ItemVisibility
 from ..filters import DescriptionConflict
-from ..hooks import ItemCreating, ItemHook
+from ..hooks import ItemCreating, ItemDeleting, ItemHook
 from ..models import ItemStar, WorkItem
 from ..schemas import ItemBatchUpdate, ItemCreate, ItemRankUpdate, ItemRead, ItemUpdate
 from .links import sync_mention_links
@@ -462,6 +462,7 @@ async def delete_item(session: AsyncSession, item_id: uuid.UUID, actor: User) ->
     from radd.modules.comments.types import CommentParentType
 
     await comments_service.delete_for_parent(session, CommentParentType.ITEM.value, item.id)
+    await hooks.dispatch(session, ItemHook.DELETING, ItemDeleting(item))
     await session.delete(item)
     await session.flush()
 

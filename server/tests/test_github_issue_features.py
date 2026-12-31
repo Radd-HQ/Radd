@@ -150,7 +150,7 @@ async def test_activity_excludes_automation_and_checks_current_access(db, monkey
     assert check.await_count == 1
 
 
-async def test_mail_new_ticket_and_reply_keep_reversible_signatures(db, monkeypatch):
+async def test_mail_new_ticket_and_reply_keep_reversible_signatures(db):
     from email.message import EmailMessage
     from sqlalchemy import select
     from radd.modules.projects import service as projects
@@ -159,8 +159,10 @@ async def test_mail_new_ticket_and_reply_keep_reversible_signatures(db, monkeypa
     from radd.modules.items.models import WorkItem
     from radd.modules.comments.models import Comment
     from radd.modules.mailintake.signature_router import restore
+    from radd.modules.settings import service as settings_service
+    from radd.modules.settings.types import SettingKey, SettingScope
 
-    monkeypatch.setattr(intake, "MAIL_RAW_RETENTION_DAYS", 0)
+    await settings_service.set_value(db, SettingKey.MAIL_RAW_RETENTION_DAYS, SettingScope.INSTANCE, None, 0)
     user = await actor(db)
     project = await projects.create_project(
         db, ProjectCreate(key="SIG" + uuid.uuid4().hex[:5].upper(), name="Signatures")

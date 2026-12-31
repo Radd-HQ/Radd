@@ -663,7 +663,7 @@ Email in and out: turns incoming mail into issues and comments, and replies to r
 Owns `mail_sources` (each with an ordered `mail_rules` routing chain), `mail_senders`, `mail_messages` (every Message-ID in and out, for dedup and threading) and `mail_contacts` (a ticket's external addresses, one primary). `intake.accept` is the path every inbound transport calls. Everything that mails a person goes through `service.send_item_mail`/`send_plain_mail`, which picks the sender bound to the item's origin mailbox, records the Message-ID the relay reports and emits `mail.sent`/`mail.failed`; notify reaches it only through the mail-transport socket. Trap: the relay (`outbound.should_reply`) decides by comment origin, not author: only `inbound_mail` is never echoed back.
 
 - **Events:** `mail.received`, `mail.sent`, `mail.failed`, `mail.dropped`, `mail_source.created`, `mail_source.updated`, `mail_source.deleted`, `mail_sender.created`, `mail_sender.updated`, `mail_sender.deleted`, `mail_rule.created`, `mail_rule.updated`, `mail_rule.deleted`
-- **Settings:** `mail_send_ack (instance/project)`, `mail_ack_body (instance)`, `mail_send_resolved (instance/project)`
+- **Settings:** `mail_send_ack (instance/project)`, `mail_ack_body (instance)`, `mail_send_resolved (instance/project)`, `mail_raw_cleanup (instance)`, `mail_raw_retention_days (instance)`
 - **Nav:** `Email → /settings/email (settings/Server)`
 - **Contributes:** automation nodes `mailintake.notify_resolution`, `action.send_email`; automation templates `mailintake.notify_reporter_on_done`; socket providers `mail_transport: mailintake`; capabilities `email_intake`, `outbound_mail`
 - **Runs:** event consumers `mailintake.outbound (resumes at head)`

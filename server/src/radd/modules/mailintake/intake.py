@@ -43,7 +43,7 @@ from radd.modules.items.schemas import ItemCreate
 from radd.modules.projects import service as projects_service
 from radd.modules.projects.models import Project
 
-from . import loops, parsing, quoting, routing, service, threading
+from . import loops, parsing, quoting, retention, routing, service, threading
 from .models import MailSource
 from .parsing import EmailPlan
 from .signatures import detect
@@ -55,7 +55,6 @@ from .types import (
     EMAIL_LABEL,
     EMPTY_BODY_PLACEHOLDER,
     MAIL_DROPPED_ID_NAMESPACE,
-    MAIL_RAW_RETENTION_DAYS,
     MAX_ATTACHMENTS,
     NO_SUBJECT_TITLE,
     RAW_MESSAGE_CONTENT_TYPE,
@@ -565,7 +564,7 @@ async def _retain_raw(session: AsyncSession, message_row, raw: bytes) -> None:
     """Persist the raw bytes against the `mail_messages` row (RADD-1033) as a loose
     blob behind the item's gate. Every skip is silent (retention off, no row, no
     bytes, no storage host) — keeping a copy must never cost the ticket."""
-    if message_row is None or MAIL_RAW_RETENTION_DAYS <= 0 or not raw:
+    if message_row is None or not raw or not (await retention.policy(session)).stores:
         return
     upload = UploadFile(
         file=io.BytesIO(raw),

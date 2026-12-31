@@ -15,7 +15,7 @@ export function AutomaticMessagesPanel() {
       </div>
       <ScopedSettings
         scope="instance"
-        section="email"
+        section="email.messages"
         emptyLabel="No automatic messages are configurable — the email plugin is disabled."
       />
     </section>

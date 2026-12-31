@@ -57,6 +57,9 @@ class SettingKey(StrEnum):
     MAIL_SEND_ACK = "mail_send_ack"
     MAIL_ACK_BODY = "mail_ack_body"
     MAIL_SEND_RESOLVED = "mail_send_resolved"
+    # RADD-1048: the copies of inbound mail — whether old ones are deleted, and how old.
+    MAIL_RAW_CLEANUP = "mail_raw_cleanup"
+    MAIL_RAW_RETENTION_DAYS = "mail_raw_retention_days"
     # Directory settings page + automatic user sync (spec 85) — instance-only.
     LDAP_URL = "ldap_url"
     LDAP_USER_DOMAIN = "ldap_user_domain"

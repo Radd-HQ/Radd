@@ -62,7 +62,7 @@ plugin = RaddPlugin(
                 "Reply to the sender when their email opens a new issue, on the issue's email "
                 "thread so their reply comes back to it. Replies to an existing issue get no receipt."
             ),
-            section="email",
+            section="email.messages",
             page_scopes=("instance",),
         ),
         SettingSpec(
@@ -75,7 +75,7 @@ plugin = RaddPlugin(
                 "Plain-text body of the receipt. Tokens: {{key}}, {{title}}, {{link}}, "
                 "{{requester_name}} — an unrecognised token is sent as written. Empty sends the default wording."
             ),
-            section="email",
+            section="email.messages",
             page_scopes=("instance",),
         ),
         SettingSpec(
@@ -87,7 +87,33 @@ plugin = RaddPlugin(
                 "Email an issue's external contacts when it moves into a done state. A project with "
                 "satisfaction surveys on sends the survey instead, which already says the issue is resolved."
             ),
-            section="email",
+            section="email.messages",
+            page_scopes=("instance",),
+        ),
+        # RADD-1048: one installation's privacy policy, so instance-only — a message's fate
+        # must not depend on which project a rule sent it to.
+        SettingSpec(
+            key="mail_raw_cleanup",
+            type="bool",
+            scopes=("instance",),
+            label="Delete old email copies",
+            description=(
+                "On, a copy is deleted for good once it is older than the number of days below, or "
+                "its issue is deleted. Off, every copy is kept."
+            ),
+            section="email.retention",
+            page_scopes=("instance",),
+        ),
+        SettingSpec(
+            key="mail_raw_retention_days",
+            type="int",
+            scopes=("instance",),
+            label="Days to keep a copy",
+            description=(
+                "Used only while deletion is on. Lowering it also deletes copies already past the "
+                "new limit, within the hour. 0 keeps no copies."
+            ),
+            section="email.retention",
             page_scopes=("instance",),
         ),
     ),

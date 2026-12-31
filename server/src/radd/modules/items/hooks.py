@@ -20,6 +20,8 @@ class ItemHook(StrEnum):
     emitted yet, and a handler that raises un-creates it."""
 
     CREATING = "item.creating"
+    #: The row and everything hanging off it still exist; they go when the handlers return.
+    DELETING = "item.deleting"
 
 
 @dataclass(frozen=True)
@@ -35,3 +37,11 @@ class ItemCreating:
     item: WorkItem
     project: Project
     actor: User
+
+
+@dataclass(frozen=True)
+class ItemDeleting:
+    """The subject of `ItemHook.DELETING` — for an owner whose rows CASCADE with the item but
+    point at something the database cannot delete (RADD-1048: a stored email)."""
+
+    item: WorkItem

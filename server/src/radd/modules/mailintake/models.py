@@ -100,6 +100,19 @@ class MailMessage(Base):
     )
 
 
+class MailRawDiscard(Base):
+    """The stored copy of a message whose issue was deleted (RADD-1048). The `mail_messages`
+    row that pointed at it goes with the issue, so the pointer is kept here until the bytes go."""
+
+    __tablename__ = "mail_raw_discards"
+
+    storage_name: Mapped[str] = mapped_column(String(255), primary_key=True)
+    host_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("storage_hosts.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
 class MailSource(Base, TimestampMixin):
     """Where mail comes IN (RADD-958): a row per ingest point; env seeds the first
     row once (the spec-101 rule)."""

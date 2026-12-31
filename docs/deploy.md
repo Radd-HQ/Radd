@@ -647,6 +647,7 @@ row exists yet. Their traps still apply to the rows they seed:
 |---|---|---|
 | `RADD_MAIL_IMAP_HOST/PORT/USERNAME/PASSWORD` | Migadu, `help@` | seeds the first IMAP source; unset seeds nothing — intake then runs from whatever sources Settings → Email holds |
 | `RADD_MAIL_PROJECT_KEY` | a real project key | the seeded source's default project (and the webhook's fallback); naming no project makes every new ticket fail — the webhook answers 503 rather than bouncing the sender |
+| `RADD_MAIL_RAW_CLEANUP` / `RADD_MAIL_RAW_RETENTION_DAYS` | `true` / `30` | whether the copies kept of inbound mail are deleted, and after how many days; `false` keeps every copy. The defaults behind Settings → Email → Email copies. To keep old copies through an upgrade, set `false` before it: the first cleanup runs an hour after start (RADD-1048) |
 | `RADD_SMTP_FROM` | `Radd <agent@radd-hq.com>` | the seeded sender's From, and part of the self-loop guard — mail from any sender's address arriving at a source is dropped |
 | `RADD_EMAIL_INGEST_ADDRESS` | `help@radd-hq.com` | the seeded source's address and sender's `Reply-To`, and the other half of the loop guard |
 

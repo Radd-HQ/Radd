@@ -308,10 +308,8 @@ UNVERIFIED_SENDER_NOTE_TEMPLATE = "{body}\n\n---\n{note}\nReceived by email from
 
 # --- raw-message retention (RADD-1033) ---
 
-#: Raw bytes of an ingested message are kept so an over-eager quote strip or a
-#: lost attachment is recoverable. `0` = do not retain (some desks must not keep
-#: customer mail at rest).
-MAIL_RAW_RETENTION_DAYS = 30
+#: Copies one sweep transaction deletes; each costs a round trip to a storage host.
+RAW_SWEEP_BATCH = 100
 
 #: The raw message is stored as one loose blob through the spec-102 seam.
 RAW_MESSAGE_CONTENT_TYPE = "message/rfc822"

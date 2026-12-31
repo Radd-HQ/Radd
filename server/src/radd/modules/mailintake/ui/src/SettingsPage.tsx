@@ -1,6 +1,7 @@
 import { Inbox } from "lucide-react";
 import { EmptyState, SettingsPage, usePermissions } from "@radd/plugin-sdk";
 import { AutomaticMessagesPanel } from "./AutomaticMessagesPanel";
+import { RetentionPanel } from "./RetentionPanel";
 import { SendersPanel } from "./SendersPanel";
 import { SignaturesPanel } from "./SignaturesPanel";
 import { SourcesPanel } from "./SourcesPanel";
@@ -35,6 +36,7 @@ export function EmailSettingsPage() {
           <SendersPanel />
           <SignaturesPanel />
           <AutomaticMessagesPanel />
+          <RetentionPanel />
         </div>
       )}
     </SettingsPage>

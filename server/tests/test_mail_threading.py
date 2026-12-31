@@ -22,6 +22,8 @@ from radd.modules.mailintake.models import MailMessage, MailSender, MailSource
 from radd.modules.mailintake.types import MailDirection, MailSenderKind, MailSourceKind
 from radd.modules.projects import service as projects_service
 from radd.modules.projects.schemas import ProjectCreate
+from radd.modules.settings import service as settings_service
+from radd.modules.settings.types import SettingKey, SettingScope
 
 
 @pytest.fixture
@@ -1007,12 +1009,12 @@ async def test_the_raw_message_is_retained_and_retrievable(db, world, tmp_path):
     assert fetched == raw
 
 
-async def test_retention_off_keeps_nothing(db, world, tmp_path, monkeypatch):
-    """`MAIL_RAW_RETENTION_DAYS = 0` is the privacy-conscious choice — a desk that
+async def test_retention_off_keeps_nothing(db, world, tmp_path):
+    """A window of 0 days is the privacy-conscious choice — a desk that
     must not keep customer mail at rest. Nothing is stored, and the message still
     lands."""
     await _default_host(db, tmp_path)
-    monkeypatch.setattr(intake, "MAIL_RAW_RETENTION_DAYS", 0)
+    await settings_service.set_value(db, SettingKey.MAIL_RAW_RETENTION_DAYS, SettingScope.INSTANCE, None, 0)
     _, project, _ = world
     outcome = await _accept(db, raw_message(message_id="<noretain@ext>"), project.key)
     assert outcome.result is intake.Result.CREATED
@@ -1035,14 +1037,14 @@ async def test_the_raw_download_is_gated_and_serves_the_bytes(db, world, tmp_pat
     assert resp.media_type == "message/rfc822"
 
 
-async def test_the_raw_download_404s_when_nothing_was_retained(db, world, tmp_path, monkeypatch):
+async def test_the_raw_download_404s_when_nothing_was_retained(db, world, tmp_path):
     """Unknown id and retention-kept-nothing are the same 404 — a probe learns
     nothing about which."""
     from radd.exceptions import NotFoundError
     from radd.modules.mailintake.router import mail_message_raw
 
     await _default_host(db, tmp_path)
-    monkeypatch.setattr(intake, "MAIL_RAW_RETENTION_DAYS", 0)
+    await settings_service.set_value(db, SettingKey.MAIL_RAW_RETENTION_DAYS, SettingScope.INSTANCE, None, 0)
     actor, project, _ = world
     await _accept(db, raw_message(message_id="<none@ext>"), project.key)
     row = await db.scalar(select(MailMessage).where(MailMessage.message_id == "<none@ext>"))
