@@ -3,6 +3,9 @@
  *  Loading and saving (RADD-1590): a list in a saved description is there when the editor opens
  *  and is not reformatted by a save; a list a shared page stored in the older form still builds
  *  (y-prosemirror DELETES from the shared document any node that does not).
+ *
+ *  Editing (RADD-1587): the list buttons toggle and convert; Backspace, Delete and Enter leave,
+ *  join and delete the way a list is expected to.
  */
 import assert from "node:assert/strict";
 import {mkdtemp} from "node:fs/promises";
@@ -122,6 +125,38 @@ try {
   await until(s, `!document.querySelector("[data-proof-desc]")`, "the save");
   assert.equal(item.description, LIST.replace("after", "after!"), "a save changes what was typed and nothing else");
   checks.push("saved lists open whole, save unchanged, and still build from the older stored form");
+
+  const button = async (saved, at, label, expected, message) => {
+    await open(saved); await select(...at); await pressButton(label);
+    assert.equal(await shown(), expected, message);
+  };
+  await button("alpha\n", ["alpha", 5], "Bulleted list", "* alpha|", "the button makes a list");
+  await pressButton("Bulleted list");
+  assert.equal(await shown(), "alpha|", "and pressing it again makes it text");
+  await button(LIST, ["two", 1], "Bulleted list", "before / * one / t|wo / * three / after", "one item out of the middle");
+  await button(NESTED, ["b", 1], "Bulleted list", "* a / b| / * c / * d", "a nested item goes all the way out");
+  await press("z", 2);
+  assert.equal(await shown(), "* a /   * b| /   * c / * d", "and one undo brings it back");
+  await button(LIST, ["one", 0, "two"], "Bulleted list", "before / one / two| / * three / after", "every selected item");
+  await button(LIST, ["two", 1], "Numbered list", "before / 1. one / 1. t|wo / 1. three / after", "the other button converts the list");
+  await button("p1\n\np2\n", ["p1", 0, "p2"], "Bulleted list", "* p1 / * p2|", "two paragraphs become two items");
+  checks.push("the list buttons turn lists on, off and into each other");
+
+  const keys = async (saved, at, pressed, expected, message) => {
+    await open(saved); await select(...at);
+    for (const key of pressed) await press(key);
+    assert.equal(await shown(), expected, message);
+  };
+  await keys(LIST, ["three", 5], ["Enter", "Enter"], "before / * one / * two / * three / | / after", "Enter twice leaves the list");
+  await keys("* a\n* bc\n", ["bc", 2], ["Backspace", "Backspace", "Backspace"], "* a / |", "Backspace in an emptied item leaves the list");
+  await keys(LIST, ["two", 0], ["Backspace"], "before / * one / |two / * three / after", "Backspace before the text takes the bullet");
+  await keys(LIST, ["two", 0], ["Backspace", "Backspace"], "before / * one|two / * three / after", "and then joins the line above");
+  await keys(NESTED, ["b", 0], ["Backspace"], "* a / * |b /   * c / * d", "a nested item comes out one level");
+  await keys(LIST, ["two", 0], ["Delete"], "before / * one / * |wo / * three / after", "Delete takes the character to the right");
+  await keys(LIST, ["one", 3], ["Delete"], "before / * one|two / * three / after", "Delete at the end pulls the next item up");
+  await keys("## head\n", ["head", 0], ["Delete"], "H2 |ead", "a heading is not demoted by Delete");
+  await keys(LIST, ["one", 1], ["ArrowDown"], "before / * one / * t|wo / * three / after", "Arrow down keeps its column");
+  checks.push("Enter, Backspace, Delete and Arrow down in lists");
 
   assert.deepEqual(s.consoleErrors, [], "no console errors");
   for (const check of checks) console.log(`ok  ${check}`);

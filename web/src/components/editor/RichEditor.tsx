@@ -13,9 +13,7 @@ import {
   toggleStrongCommand,
   turnIntoTextCommand,
   wrapInBlockquoteCommand,
-  wrapInBulletListCommand,
   wrapInHeadingCommand,
-  wrapInOrderedListCommand,
 } from "@milkdown/kit/preset/commonmark";
 import { codeBlockSchema, imageSchema } from "@milkdown/kit/preset/commonmark";
 import {
@@ -60,6 +58,7 @@ import { TransformOutcome, reviewPending, runTransform } from "./transform-run";
 import { detachedComments } from "./detached-comments";
 import { NO_SELECTION, selectionRectPlugin, type SelectionRect } from "./selection-state";
 import { makeEditor } from "./create-editor";
+import { toggleBulletListCommand, toggleOrderedListCommand } from "./list-commands";
 import { bindableEditor, documentChangePlugin } from "./bindable";
 import { CodeBlockView } from "./CodeBlockView";
 import { placeholderPlugin } from "./placeholder";
@@ -332,9 +331,9 @@ function RichEditorInner({
         // and pre-filling it with a placeholder would have to be deleted first.
         return run(toggleLinkCommand.key, { href: "" });
       case ToolbarAction.bulletList:
-        return run(wrapInBulletListCommand.key);
+        return run(toggleBulletListCommand.key);
       case ToolbarAction.orderedList:
-        return run(wrapInOrderedListCommand.key);
+        return run(toggleOrderedListCommand.key);
       case ToolbarAction.quote:
         return run(wrapInBlockquoteCommand.key);
       case ToolbarAction.codeBlock:

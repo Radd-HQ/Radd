@@ -12,6 +12,7 @@ import { indent, indentConfig } from "@milkdown/kit/plugin/indent";
 import { listener, listenerCtx } from "@milkdown/kit/plugin/listener";
 import { trailing } from "@milkdown/kit/plugin/trailing";
 import { upload } from "@milkdown/kit/plugin/upload";
+import { listEditing, releasePresetListKeys } from "./list-commands";
 import { storedListSchemas } from "./list-schema";
 
 /**
@@ -57,9 +58,11 @@ export function makeEditor({
     .config((ctx) => {
       if (onMarkdown) ctx.get(listenerCtx).markdownUpdated((_ctx, markdown) => onMarkdown(markdown));
     })
+    .config(releasePresetListKeys)
     .use(commonmark)
     .use(gfm)
     .use(storedListSchemas)
+    .use(listEditing)
     .use(listener);
   if (withHistory) editor.use(history);
   return (
