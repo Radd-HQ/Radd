@@ -11,6 +11,7 @@ from radd.modules.projects import service as projects_service
 
 from .options import list_options as list_options
 from .models import Release
+from .ordering import newest_first
 from .schemas import ReleaseCreate, ReleaseUpdate
 from .types import ReleaseEntity, ReleaseEvent, ReleaseStatus
 from radd.clock import utcnow
@@ -107,10 +108,9 @@ def ids_by_versions(versions: list[str]):
 
 
 async def list_releases(session: AsyncSession, project_id: uuid.UUID) -> list[Release]:
-    result = await session.execute(
-        select(Release).where(Release.project_id == project_id).order_by(Release.version)
-    )
-    return list(result.scalars())
+    """A project's releases, newest version first (RADD-1586)."""
+    result = await session.scalars(select(Release).where(Release.project_id == project_id))
+    return newest_first(result, lambda release: release.version)
 
 
 async def _emit(

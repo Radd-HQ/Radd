@@ -410,7 +410,7 @@ function ReleaseIssues({ projectId, release }: { projectId: string; release: Rel
   return (
     <ul className="flex flex-col gap-1 px-11 pb-3" data-release-issues={release.version}>
       {issues.data.map((item) => (
-        <li key={item.id} className="flex items-center gap-2 text-row">
+        <li key={item.id} className="flex items-baseline gap-2 text-row">
           <Link to={RoutePath.issue} params={{ itemKey: item.key }} className="font-mono text-xs text-fg-muted hover:text-accent-text">
             {item.key}
           </Link>
