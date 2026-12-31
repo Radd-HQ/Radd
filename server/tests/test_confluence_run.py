@@ -374,21 +374,15 @@ def test_the_attachment_url_matches_a_real_route():
         `<video>` whose source was a 404. Only asking the running app catches that."""
     import uuid as _uuid
 
+    from fastapi.routing import iter_route_contexts
+
     from radd.app import create_app
     from radd.modules.confluenceimport.runs import _attachment_url
-
-    def walk(routes):
-        for route in routes:
-            candidates = getattr(route, "effective_candidates", None)
-            if candidates is not None:
-                yield from walk(candidates())
-            elif getattr(route, "path", None):
-                yield route.path
 
     emitted = _attachment_url(_uuid.uuid4())
     # `/api/v1/attachments/<uuid>` -> the template the router registered.
     template = emitted.rsplit("/", 1)[0] + "/{attachment_id}"
-    assert template in set(walk(create_app().routes)), (
+    assert template in {route.path for route in iter_route_contexts(create_app().routes)}, (
         f"the importer emits {emitted}, which no route serves"
     )
 

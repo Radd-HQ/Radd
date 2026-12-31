@@ -1,10 +1,12 @@
 """A registered route must also be REACHABLE: Starlette matches in declaration
 order, so a literal `/x/search` declared after `/x/{id}` answers a 422 about
-parsing "search" (RADD-761). Checked over the ASSEMBLED app, walking
-`effective_candidates()` through `_IncludedRouter` wrappers — their own `path` is
-None, and a scan over `app.routes` passes vacuously (the first version did)."""
+parsing "search" (RADD-761). Checked over the ASSEMBLED app, through
+FastAPI's `iter_route_contexts`: a scan over `app.routes` meets wrappers with no path
+and passes vacuously (the first version did)."""
 
 import re
+
+from fastapi.routing import iter_route_contexts
 
 from radd.app import create_app
 from radd.config import settings
@@ -27,22 +29,11 @@ def _is_greedy(path: str) -> bool:
 
 
 def _flatten(routes) -> list[tuple[str, set[str]]]:
-    """Every real route, in the order matching considers them: `_IncludedRouter`
-    consults `effective_candidates()` (which may nest), and low-priority routes are
-    appended after its own."""
-    flat: list[tuple[str, set[str]]] = []
-    for route in routes:
-        candidates = getattr(route, "effective_candidates", None)
-        if callable(candidates):
-            flat.extend(_flatten(candidates()))
-            low = getattr(route, "effective_low_priority_routes", None)
-            if callable(low):
-                flat.extend(_flatten(low()))
-            continue
-        path = getattr(route, "path", None)
-        if path:
-            flat.append((path, set(getattr(route, "methods", None) or ())))
-    return flat
+    """Every real route, in the order matching considers them. `app.routes` itself holds mostly
+    included-router wrappers with no path; FastAPI's `iter_route_contexts` looks inside them."""
+    return [
+        (route.path, set(route.methods or ())) for route in iter_route_contexts(routes) if route.path
+    ]
 
 
 def shadowed(flat: list[tuple[str, set[str]]]) -> list[str]:

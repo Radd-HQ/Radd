@@ -74,20 +74,12 @@ async def test_explicit_grants_still_add_to_a_requester(db):
 
 
 async def test_public_forms_routes_are_gone():
+    from fastapi.routing import iter_route_contexts
+
     from radd.app import create_app
 
     app = create_app()
-    paths = set()
-    stack = list(app.routes)
-    while stack:
-        route = stack.pop()
-        candidates = getattr(route, "effective_candidates", None)
-        if candidates is not None:
-            stack.extend(candidates())
-            continue
-        path = getattr(route, "path", None)
-        if path:
-            paths.add(path)
+    paths = {route.path for route in iter_route_contexts(app.routes) if route.path}
     public_form_paths = {p for p in paths if "/public/forms" in p}
     assert public_form_paths == set()
     # …the D9 survivor stays, and spec 121 §5 folded the public wiki into the

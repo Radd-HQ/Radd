@@ -127,5 +127,5 @@ def test_users_table_is_reachable():
     above would pass vacuously."""
     import_models(settings.modules)
     assert "users" in Base.metadata.tables
-    assert inspect(User).mapped_table.name == "users"
+    assert inspect(User).local_table.name == "users"
     assert len(_user_bearing_columns()) > 25

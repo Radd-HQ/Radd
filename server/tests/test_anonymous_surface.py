@@ -1,9 +1,11 @@
 """Spec 121 (RADD-1142): the anonymous surface is a FROZEN inventory. Over the
-ASSEMBLED app (the `_IncludedRouter` walk from test_route_shadowing): every route
+ASSEMBLED app (the walk from test_route_shadowing): every route
 reaching `auth.deps.actor` is in `ANONYMOUS_ROUTES` (none joins by accident), and
 every entry really declares it (removal is a visible edit). `Actor` on a non-read
 method must refuse before any handler runs.
 """
+
+from fastapi.routing import iter_route_contexts
 
 from radd.app import create_app
 from radd.modules.auth.deps import actor
@@ -104,20 +106,6 @@ ANONYMOUS_ROUTES: frozenset[tuple[str, str]] = frozenset(
 )
 
 
-def _flatten(routes):
-    flat = []
-    for route in routes:
-        candidates = getattr(route, "effective_candidates", None)
-        if callable(candidates):
-            flat.extend(_flatten(candidates()))
-            low = getattr(route, "effective_low_priority_routes", None)
-            if callable(low):
-                flat.extend(_flatten(low()))
-            continue
-        flat.append(route)
-    return flat
-
-
 def _reaches_actor(dependant) -> bool:
     if dependant.call is actor:
         return True
@@ -126,10 +114,8 @@ def _reaches_actor(dependant) -> bool:
 
 def _actor_routes(app) -> set[tuple[str, str]]:
     found: set[tuple[str, str]] = set()
-    for route in _flatten(app.routes):
-        # The walk yields FastAPI's effective-route wrappers, not APIRoute
-        # itself; both carry `dependant` + `path` + `methods`, which is all
-        # this needs (duck-typed on purpose — the wrapper class is private).
+    for route in iter_route_contexts(app.routes):
+        # Not every route is an API route (docs, static files): those have no `dependant`.
         dependant = getattr(route, "dependant", None)
         if dependant is None:
             continue
