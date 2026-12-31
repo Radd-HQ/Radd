@@ -7,7 +7,7 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.openapi.utils import get_openapi
-from fastapi.responses import FileResponse, JSONResponse, ORJSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.exc import TimeoutError as PoolTimeout
 
@@ -88,13 +88,12 @@ def create_app() -> FastAPI:
             finally:
                 await live.withdraw()
 
-    # orjson for every route response (RADD-1067): jsonable_encoder has already reduced
-    # everything to primitives, so the swap changes speed, not shape.
+    # No default_response_class: naming one turns off FastAPI's fast path, where Pydantic
+    # writes a typed route's response straight to JSON (RADD-1590).
     app = FastAPI(
         title=settings.api_title,
         version=__version__,
         lifespan=lifespan,
-        default_response_class=ORJSONResponse,
     )
 
     # Several reads in one request (RADD-1561); see radd/batch.py.

@@ -16,3 +16,4 @@ export const ReplaceError = M["ReplaceError"];
 export const ResolvedPos = M["ResolvedPos"];
 export const Schema = M["Schema"];
 export const Slice = M["Slice"];
+export const ValidationError = M["ValidationError"];

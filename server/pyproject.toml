@@ -5,7 +5,7 @@ description = "Radd — self-hosted, AI-native work tracking. Server."
 license = "AGPL-3.0-only"
 requires-python = ">=3.12"
 dependencies = [
-    "fastapi>=0.115",
+    "fastapi>=0.139",
     "uvicorn[standard]>=0.30",
     "sqlalchemy>=2.0.36",
     "psycopg[binary]>=3.2",
@@ -25,7 +25,6 @@ dependencies = [
     # `localembed` extra before, which meant a default install did not have it.
     "pillow>=11.0",
     "croniter>=6.2.4",
-    "orjson>=3.11.9",
     "jsonschema>=4.23",
     "packaging>=26.2",
     "cryptography>=50.0.0",

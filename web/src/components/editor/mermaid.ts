@@ -40,6 +40,10 @@ async function api(): Promise<MermaidApi> {
     mermaid.initialize({
       startOnLoad: false,
       theme: wanted,
+      // Mermaid 12 defaults to another layout engine and look, which redraws every existing
+      // diagram; these two are what 11 did (RADD-1590).
+      layout: "dagre",
+      look: "classic",
       securityLevel: "strict",
       fontFamily: "var(--radd-code-font)",
       themeVariables: {
