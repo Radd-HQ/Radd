@@ -12,6 +12,7 @@ import { indent, indentConfig } from "@milkdown/kit/plugin/indent";
 import { listener, listenerCtx } from "@milkdown/kit/plugin/listener";
 import { trailing } from "@milkdown/kit/plugin/trailing";
 import { upload } from "@milkdown/kit/plugin/upload";
+import { storedListSchemas } from "./list-schema";
 
 /**
  * The editor engine: Milkdown commonmark + gfm with listener, history, indent, trailing, clipboard,
@@ -58,6 +59,7 @@ export function makeEditor({
     })
     .use(commonmark)
     .use(gfm)
+    .use(storedListSchemas)
     .use(listener);
   if (withHistory) editor.use(history);
   return (
