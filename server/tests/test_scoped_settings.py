@@ -57,3 +57,19 @@ async def test_list_for_scope_marks_overrides(db):
     rows = await service.list_for_scope(db, SettingScope.PROJECT, proj)
     row = next(r for r in rows if r["key"] == KEY.value)
     assert row["set_here"] is True and row["value"] == "mon,fri"
+
+
+@pytest.mark.parametrize("sent, stored", [("false", False), ("true", True), (False, False), (True, True)])
+async def test_an_on_off_setting_is_stored_as_the_word_says(db, sent, stored):
+    """RADD-1593: the editor writes text, and `bool("false")` is True — unticking a box turned it on."""
+    key = SettingKey.MAIL_SEND_ACK
+    await service.set_value(db, key, SettingScope.INSTANCE, None, sent)
+    assert await service.resolve(db, key) is stored
+
+
+@pytest.mark.parametrize("key, value", [
+    (SettingKey.MAIL_SEND_ACK, "maybe"), (SettingKey.MAIL_SEND_ACK, ""), (SettingKey.LDAP_GROUP_SYNC_SECONDS, ""),
+])
+async def test_text_that_is_not_a_value_is_refused(db, key, value):
+    with pytest.raises(ConflictError):
+        await service.set_value(db, key, SettingScope.INSTANCE, None, value)

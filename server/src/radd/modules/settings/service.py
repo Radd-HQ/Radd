@@ -26,6 +26,19 @@ from .types import SettingEvent, SettingKey, SettingScope, SettingsEntity, Setti
 
 logger = logging.getLogger(__name__)
 
+_BOOL_TEXT = {"true": True, "false": False}
+
+
+def _as_bool(spec: SettingSpec, value: Any) -> bool:
+    """The settings editor writes every value as text, and `bool("false")` is True: unticking a
+    box saved it as on (RADD-1593)."""
+    if isinstance(value, str):
+        text = value.strip().lower()
+        if text not in _BOOL_TEXT:
+            raise ConflictError("scoped_setting", reason=f"'{spec.key}' must be true or false")
+        return _BOOL_TEXT[text]
+    return bool(value)
+
 
 def _coerce(spec: SettingSpec, value: Any) -> Any:
     """Normalise a stored/incoming value to the spec's declared type; an
@@ -33,9 +46,12 @@ def _coerce(spec: SettingSpec, value: Any) -> Any:
     never reach a StrEnum coercion at read time."""
     type_ = SettingType(spec.type)
     if type_ is SettingType.INT:
-        return int(value)
+        try:
+            return int(value)
+        except (TypeError, ValueError) as exc:
+            raise ConflictError("scoped_setting", reason=f"'{spec.key}' must be a whole number") from exc
     if type_ is SettingType.BOOL:
-        return bool(value)
+        return _as_bool(spec, value)
     text = str(value)
     if spec.choices is not None and text not in spec.choices:
         raise ConflictError(
