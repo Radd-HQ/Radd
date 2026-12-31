@@ -19,6 +19,7 @@ export function PageInlineComments({
   bodyVersion,
   editing = false,
   canComment,
+  canModerate,
 }: {
   pageId: string;
   /** The element the page body renders into — the anchors' coordinate space. */
@@ -27,6 +28,8 @@ export function PageInlineComments({
   bodyVersion: number;
   editing?: boolean;
   canComment: boolean;
+  /** May edit and delete other people's comments in this space. */
+  canModerate: boolean;
 }) {
   const queryClient = useQueryClient();
   // RADD-1297: a link to an inline comment widens the rail's feed through it.
@@ -100,6 +103,7 @@ export function PageInlineComments({
   const pinnedId = floating.pointer?.pinned ? floating.pointer.id : null;
   const replyProps = (row: CommentRow, inPopover = false) => ({
     expansion,
+    canModerate,
     canReply: canComment && (inPopover || row.id !== pinnedId),
     draft: replyDrafts[row.id] ?? "",
     onDraft: (value: string) => setReplyDrafts(previous => ({...previous, [row.id]: value})),

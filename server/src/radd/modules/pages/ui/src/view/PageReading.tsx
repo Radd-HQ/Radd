@@ -10,12 +10,13 @@ import { PageLinkedItems } from "./PageLinkedItems";
 
 /** The page in read mode: its body (with the contributed read actions and Edit), then what is
  *  linked to it and the discussion about it. */
-export function PageReading({ page, bodyRef, canWrite, canComment, onEdit, onRendered, onChanged }: {
+export function PageReading({ page, bodyRef, canWrite, canComment, canModerate, onEdit, onRendered, onChanged }: {
   page: Page;
   /** The rendered body — the inline comments' coordinate space. */
   bodyRef: RefObject<HTMLDivElement | null>;
   canWrite: boolean;
   canComment: boolean;
+  canModerate: boolean;
   /** Open the editor, with a read action's transform to run first when there is one. */
   onEdit: (transform: EditorTransform | null) => void;
   /** The body finished rendering (anchors re-scan). */
@@ -69,7 +70,7 @@ export function PageReading({ page, bodyRef, canWrite, canComment, onEdit, onRen
       {/* Backlinks stay automatic: "what points at me" has no inline form (RADD-944 removed the subpage index). */}
       <PageBacklinksPanel pageId={page.id} />
 
-      <PageComments pageId={page.id} canComment={canComment} />
+      <PageComments pageId={page.id} canComment={canComment} canModerate={canModerate} />
     </>
   );
 }

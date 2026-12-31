@@ -17,7 +17,7 @@ from radd.modules.teams import service as teams
 from radd.modules.projects.models import Project
 
 from .models import Comment, CommentVisibilityTeam
-from .parents import binding_for
+from .parents import CommentParent, binding_for
 from .schemas import CommentAnchor, CommentCreate, CommentRead, CommentUpdate
 from .types import (
     EXCERPT_MAX_CHARS,
@@ -191,7 +191,7 @@ async def _get(session: AsyncSession, comment_id: uuid.UUID) -> Comment:
 
 async def _parent_scope(
     session: AsyncSession, entity_type: str, entity_id: uuid.UUID
-) -> tuple[object, Project | None]:
+) -> tuple[CommentParent, Project | None]:
     """(binding, owning project); the project is None for a global parent such as a page."""
     binding = binding_for(entity_type)
     return binding, await binding.project_of(session, entity_id)
@@ -208,29 +208,30 @@ def _check_internal(permissions: frozenset[Permission], visibility: str) -> None
         )
 
 
-async def _require_author_or(
-    session: AsyncSession,
-    comment: Comment,
-    actor: User,
-    project: Project | None,
-    *,
-    others: Permission,
+async def _require_edit(
+    session: AsyncSession, binding: CommentParent, comment: Comment, actor: User, project: Project | None
 ) -> frozenset[Permission]:
-    """EDITS: authors act on their own comments (comment.write); others need
-    `others` (spec 50: project.manage). DELETES (RADD-816/Q4) are relation-
-    aware instead: the author-own right is the Baseline's `comment.delete@own`
-    grant — explainable in the inspector and revocable, which the hardcoded
+    """Authors edit their own comments (comment.write); someone else's takes the parent's manage
+    permission: project.manage on an issue, page.manage in the page's space (RADD-1428)."""
+    permission = Permission.COMMENT_WRITE if comment.author_id == actor.id else binding.manage_permission
+    return await binding.require_in_scope(session, actor, comment.entity_id, project, permission)
+
+
+async def _require_delete(
+    session: AsyncSession, binding: CommentParent, comment: Comment, actor: User, project: Project | None
+) -> frozenset[Permission]:
+    """Deleting is relation-aware (RADD-816/Q4): the author's right is the Baseline's
+    `comment.delete@own` grant, explainable in the inspector and revocable, which a hardcoded
     author check never was."""
-    if others is Permission.COMMENT_DELETE:
-        permissions = await authz.require(session, actor, Permission.COMMENT_DELETE, project=project)
-        relations = authz.relations_held(permissions, Permission.COMMENT_DELETE)
-        if authz.RELATION_ANY not in relations:
-            relation_actor = await authz.relation_actor(session, actor)
-            if not authz.relation_holds_row("comment", relations, relation_actor, comment):
-                raise ForbiddenError("you may only delete your own comments here")
-        return permissions
-    permission = Permission.COMMENT_WRITE if comment.author_id == actor.id else others
-    return await authz.require(session, actor, permission, project=project)
+    permissions = await binding.require_in_scope(
+        session, actor, comment.entity_id, project, Permission.COMMENT_DELETE
+    )
+    relations = authz.relations_held(permissions, Permission.COMMENT_DELETE)
+    if authz.RELATION_ANY not in relations:
+        relation_actor = await authz.relation_actor(session, actor)
+        if not authz.relation_holds_row("comment", relations, relation_actor, comment):
+            raise ForbiddenError("you may only delete your own comments here")
+    return permissions
 
 
 async def _emit(
@@ -367,10 +368,8 @@ async def toggle_task(
     editing it, checked before the body is compared so a 409 tells a stranger
     nothing. The write is an ordinary edit (history, events, audit)."""
     comment = await _get(session, comment_id)
-    _binding, project = await _parent_scope(session, comment.entity_type, comment.entity_id)
-    permissions = await _require_author_or(
-        session, comment, actor, project, others=Permission.PROJECT_MANAGE
-    )
+    binding, project = await _parent_scope(session, comment.entity_type, comment.entity_id)
+    permissions = await _require_edit(session, binding, comment, actor, project)
     _check_internal(permissions, comment.visibility)
     try:
         body = tasklists.toggle(comment.body, data)
@@ -394,9 +393,7 @@ async def update_comment(
             )
             data = data.model_copy(update={"visible_to_teams": sorted(narrowed)})
     binding, project = await _parent_scope(session, comment.entity_type, comment.entity_id)
-    permissions = await _require_author_or(
-        session, comment, actor, project, others=Permission.PROJECT_MANAGE
-    )
+    permissions = await _require_edit(session, binding, comment, actor, project)
     _check_internal(permissions, comment.visibility)
     body_changed = data.body is not None and comment.body != data.body
     previous_teams = (await _team_restrictions(session, [comment.id])).get(comment.id, set())
@@ -448,9 +445,7 @@ async def delete_comment(session: AsyncSession, comment_id: uuid.UUID, actor: Us
     if comment.parent_comment_id:
         await require_thread(session, comment.parent_comment_id, actor)
     binding, project = await _parent_scope(session, comment.entity_type, comment.entity_id)
-    permissions = await _require_author_or(
-        session, comment, actor, project, others=Permission.COMMENT_DELETE
-    )
+    permissions = await _require_delete(session, binding, comment, actor, project)
     _check_internal(permissions, comment.visibility)
     # After the gate, so a stranger learns nothing about the thread's size.
     replies = await reply_count(session, comment.id)

@@ -33,6 +33,9 @@ from .types import CommentEntity, CommentParentType
 ProjectOf = Callable[[AsyncSession, uuid.UUID], Awaitable[Project | None]]
 #: (session, user, entity_id, project) -> the actor's effective permissions.
 Guard = Callable[..., Awaitable[frozenset[Permission]]]
+#: (session, user, entity_id, project, permission) -> the actor's effective permissions where the
+#: parent lives; ForbiddenError unless `permission` holds there.
+ScopedRequire = Callable[..., Awaitable[frozenset[Permission]]]
 
 
 @dataclass(frozen=True)
@@ -43,6 +46,9 @@ class CommentParent:
     require_write: Guard
     #: Editing or deleting SOMEONE ELSE'S comment on this parent.
     manage_permission: Permission
+    #: Where this parent's permissions resolve: its project for an issue, its SPACE for a page
+    #: (RADD-1428). Without it a page, having no project, is judged by global permissions alone.
+    require_in_scope: ScopedRequire
     #: Event emitted when a parent of this kind is destroyed. It replaces the FK's
     #: ON DELETE CASCADE: `gc.cascades` derives one sweep per binding from it, so
     #: a plugin that registers a parent gets cleanup with no edit here.
@@ -85,6 +91,10 @@ async def _item_read(session, user: User, entity_id: uuid.UUID, project):
     return permissions
 
 
+async def _item_require(session, user: User, entity_id: uuid.UUID, project, permission: Permission):
+    return await authz.require(session, user, permission, project=project)
+
+
 async def _item_write(session, user: User, entity_id: uuid.UUID, project):
     permissions = await authz.require(session, user, Permission.COMMENT_WRITE, project=project)
     # RADD-844: a qualified comment.write names a relation to the PARENT item
@@ -106,5 +116,6 @@ register_parent(
         require_write=_item_write,
         # Spec 50's rule, unchanged: editing another's comment is project.manage.
         manage_permission=Permission.PROJECT_MANAGE,
+        require_in_scope=_item_require,
     )
 )

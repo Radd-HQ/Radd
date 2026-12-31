@@ -40,6 +40,7 @@ export function PageCommentThread({
   preview = false,
   expansion,
   canReply,
+  canModerate,
   draft,
   onDraft,
 }: {
@@ -56,6 +57,7 @@ export function PageCommentThread({
   /** Whose replies show; required unless `preview`. */
   expansion?: ThreadExpansion;
   canReply: boolean;
+  canModerate: boolean;
   draft: string;
   onDraft: (value: string) => void;
 }) {
@@ -107,6 +109,7 @@ export function PageCommentThread({
           row={row}
           expansion={expansion}
           canReply={canReply}
+          canManage={canModerate}
           draft={draft}
           onDraft={onDraft}
           canResolve={canResolve}

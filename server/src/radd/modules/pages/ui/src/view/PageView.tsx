@@ -21,6 +21,7 @@ export function PageView({
   canWrite: canWriteProp,
   canComment,
   canManage,
+  canModerate,
   spaceSlug,
 }: {
   page: Page;
@@ -28,6 +29,8 @@ export function PageView({
   /** `comment.write`, not `page.write` (RADD-770): every active user holds page.write. */
   canComment: boolean;
   canManage: boolean;
+  /** May edit and delete other people's comments here. */
+  canModerate: boolean;
   /** For page-relative extensions (RADD-709) — a `radd:toc` with subpages has
    *  to build links, and only the route knows the space's URL segment. */
   spaceSlug: string;
@@ -140,7 +143,7 @@ export function PageView({
                 />
               </div>
             ) : (
-              <PageReading page={page} bodyRef={bodyRef} canWrite={canWrite} canComment={canComment}
+              <PageReading page={page} bodyRef={bodyRef} canWrite={canWrite} canComment={canComment} canModerate={canModerate}
                 onEdit={edit.open} onRendered={() => setBodyVersion((v) => v + 1)} onChanged={edit.invalidate} />
             )}
           </div>
@@ -152,6 +155,7 @@ export function PageView({
               bodyVersion={bodyVersion}
               editing={edit.editing}
               canComment={canComment}
+              canModerate={canModerate}
             />
           </aside>
         </div>

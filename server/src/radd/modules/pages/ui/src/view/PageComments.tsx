@@ -18,7 +18,9 @@ import { usePeople } from "./people";
  * RADD-1448: the issue's model — replies show unless a thread is resolved, Reply is an action in
  * each comment's footer, and the composer is a Comment / Start thread row until one is pressed.
  */
-export function PageComments({ pageId, canComment }: { pageId: string; canComment: boolean }) {
+export function PageComments({ pageId, canComment, canModerate }: {
+  pageId: string; canComment: boolean; canModerate: boolean;
+}) {
   const user = useCurrentUser();
   const queryClient = useQueryClient();
   const [unresolvedOnly, setUnresolvedOnly] = useState(false);
@@ -95,7 +97,7 @@ export function PageComments({ pageId, canComment }: { pageId: string; canCommen
                   </span>
                   <ThreadBadge comment={comment} />
                   <CopyCommentLink href={commentHref(comment.id)} className="ml-auto" />
-                  {(!!comment.author && comment.author.id === user?.id) && (
+                  {(canModerate || (!!comment.author && comment.author.id === user?.id)) && (
                     <IconButton
                       danger
                       onClick={() =>
@@ -131,6 +133,7 @@ export function PageComments({ pageId, canComment }: { pageId: string; canCommen
                   actions={comment.can_resolve && <ResolveThreadButton comment={comment} />}
                   linkedReplyId={linkedDiscussion?.root_id === comment.id ? linkedDiscussion.id : undefined}
                   canReply={canComment}
+                  canManage={canModerate}
                   draft={replyDrafts[comment.id] ?? ""}
                   onDraft={(value) => setReplyDrafts((drafts) => ({ ...drafts, [comment.id]: value }))}
                   canResolve={!!comment.can_resolve}

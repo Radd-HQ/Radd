@@ -104,6 +104,8 @@ export function PageSpacePage() {
   const canWrite = perms.space(space, PagePermission.write);
   const canManage = perms.space(space, PagePermission.manage);
   const canComment = perms.space(space, PagePermission.commentWrite);
+  // Someone else's comment (RADD-1428): editing takes page.manage and deleting comment.delete, so the pair needs both.
+  const canModerate = canManage && perms.space(space, PagePermission.commentDelete);
   const rows = pages.data ?? [];
 
   return (
@@ -202,6 +204,7 @@ export function PageSpacePage() {
                   canWrite={canWrite}
                   canComment={canComment}
                   canManage={canManage}
+                  canModerate={canModerate}
                 />
               </ReadingPane>
             )

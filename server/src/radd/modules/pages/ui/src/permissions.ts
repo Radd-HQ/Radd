@@ -8,6 +8,7 @@ export const PagePermission = {
   write: "page.write",
   manage: "page.manage",
   commentWrite: "comment.write",
+  commentDelete: "comment.delete",
 } as const;
 
 /**
