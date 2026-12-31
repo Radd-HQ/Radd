@@ -3,6 +3,7 @@
 const M = globalThis.__RADD_SHARED__ && globalThis.__RADD_SHARED__["react-dom"];
 if (!M) throw new Error("radd federation: shared module react-dom not registered by host");
 export const __DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE = M["__DOM_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE"];
+export const browser = M["browser"];
 export const createPortal = M["createPortal"];
 export const flushSync = M["flushSync"];
 export const preconnect = M["preconnect"];
