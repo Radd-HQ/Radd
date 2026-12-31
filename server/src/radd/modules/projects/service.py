@@ -108,6 +108,18 @@ async def get_by_key(session: AsyncSession, key: str) -> Project:
     return project
 
 
+async def projects_by_ids(
+    session: AsyncSession, ids: Iterable[uuid.UUID]
+) -> dict[uuid.UUID, Project]:
+    """Projects by id in ONE query (RADD-1429) — for list hydration that used to
+    call `get_project` once per row. An id with no project is simply absent."""
+    wanted = set(ids)
+    if not wanted:
+        return {}
+    rows = await session.scalars(select(Project).where(Project.id.in_(wanted)))
+    return {project.id: project for project in rows}
+
+
 async def project_keys(session: AsyncSession, ids: Iterable[uuid.UUID]) -> dict[uuid.UUID, str]:
     rows = await session.execute(select(Project.id, Project.key).where(Project.id.in_(set(ids))))
     return dict(rows.all())

@@ -116,7 +116,6 @@ async def set_public_access(
     delegated grant passes."""
     # Deferred: auth loads after projects, so its modules are import-time cycles here.
     from radd.modules.auth import public_access, roles as auth_roles
-    from radd.modules.auth.roles_router import ensure_delegated_role_coverage
     from radd.modules.auth.types import BuiltinRoleKey
 
     project = await service.get_project(session, project_id)
@@ -124,7 +123,7 @@ async def set_public_access(
     if not authz.is_instance_admin(user):
         for key in (BuiltinRoleKey.PUBLIC, BuiltinRoleKey.CONTRIBUTOR):
             role = await auth_roles.role_by_key(session, key.value)
-            await ensure_delegated_role_coverage(session, user, role, project)
+            await auth_roles.ensure_delegated_role_coverage(session, user, role, project)
     await public_access.set_public_access(
         session, project, public=data.public, contributions=data.contributions, actor_id=user.id
     )

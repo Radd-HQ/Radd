@@ -235,8 +235,13 @@ class GlobalRoleGrant(Base, TimestampMixin):
     project_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("projects.id", ondelete="CASCADE"), index=True
     )
-    # RADD-820: NULL = permanent; the resolvers apply expiry (`grants._live()`),
-    # the sweep only deletes corpses. granted_by NULL = pre-existing/system rows.
+    # RADD-820: NULL = permanent. Expiry applies AT RESOLUTION: every answer to
+    # "what does this person hold" drops an expired row, through `grants._live()`
+    # in SQL or `grants._is_live` over the cached rows (RADD-1560). The EDITORS
+    # (`list_grants`, `grants_for_subject`, `grants_for_scope`) list expired rows
+    # too, so an admin can extend or delete them, and the role-deletion guard
+    # (`role_referenced`) counts any row because the FK does. The sweep only
+    # deletes corpses. granted_by NULL = pre-existing/system rows.
     expires_at: Mapped[datetime | None] = mapped_column(nullable=True)
     granted_by: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True

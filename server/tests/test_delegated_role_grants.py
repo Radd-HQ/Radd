@@ -15,7 +15,7 @@ import pytest
 from radd.exceptions import ForbiddenError
 from radd.modules.auth import roles as auth_roles
 from radd.modules.auth.models import GlobalRoleGrant, User
-from radd.modules.auth.roles_router import ensure_delegated_role_coverage
+from radd.modules.auth.roles import ensure_delegated_role_coverage
 from radd.modules.auth.schemas import RoleCreate
 from radd.modules.auth.types import Permission
 
@@ -180,3 +180,38 @@ async def test_member_update_changes_a_grant_role_in_place(db, rig):
         await update_role_grant(
             global_grant.id, RoleGrantRoleUpdate(role_id=editor.id), db, delegate
         )
+
+
+async def test_delegable_role_ids_agrees_with_the_per_role_check(db, rig):
+    """RADD-1429: the assignable-role picker resolves the delegate's permissions
+    ONCE and filters every role against them; the set it answers is exactly the
+    roles the single check lets through."""
+    delegate, project = rig
+    roles = await auth_roles.list_roles(db)
+    roles.append(
+        await auth_roles.create_role(
+            db,
+            RoleCreate(
+                key=f"dg{uuid.uuid4().hex[:6]}",
+                name="Editor",
+                permissions=[Permission.ITEM_READ, Permission.ITEM_UPDATE],
+            ),
+        )
+    )
+    roles.append(
+        await auth_roles.create_role(
+            db,
+            RoleCreate(
+                key=f"dg{uuid.uuid4().hex[:6]}", name="Wide", permissions=[Permission.PROJECT_MANAGE]
+            ),
+        )
+    )
+    expected = set()
+    for role in roles:
+        try:
+            await ensure_delegated_role_coverage(db, delegate, role, project)
+        except ForbiddenError:
+            continue
+        expected.add(role.id)
+    assert expected  # the delegate can hand out at least the Editor role
+    assert await auth_roles.delegable_role_ids(db, delegate, roles, project) == expected

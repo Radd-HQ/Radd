@@ -204,15 +204,22 @@ def _operator_candidates(
     if ops is None:  # unknown field: context still reported, nothing to offer
         return []
 
-    def op(value: str) -> Candidate:
-        return Candidate(value, detail=SuggestDetail.OPERATOR, literal=False)
+    return [
+        Candidate(value, detail=SuggestDetail.OPERATOR, literal=False)
+        for value in operator_values(ops)
+    ]
 
-    candidates = [op(compare.value) for compare in CompareOp if compare in ops.compare]
+
+def operator_values(ops: FieldOps) -> list[str]:
+    """The operator spellings one FieldOps table offers, in the bar's order:
+    compare ops, then IN / NOT IN, then IS EMPTY / IS NOT EMPTY. The ONE list
+    both dialects complete from."""
+    values = [compare.value for compare in CompareOp if compare in ops.compare]
     if ops.membership:
-        candidates += [op(KeywordSuggestion.IN), op(KeywordSuggestion.NOT_IN)]
+        values += [KeywordSuggestion.IN.value, KeywordSuggestion.NOT_IN.value]
     if ops.empty:
-        candidates += [op(KeywordSuggestion.IS_EMPTY), op(KeywordSuggestion.IS_NOT_EMPTY)]
-    return candidates
+        values += [KeywordSuggestion.IS_EMPTY.value, KeywordSuggestion.IS_NOT_EMPTY.value]
+    return values
 
 
 def _keyword_candidates(detection: Detection) -> list[Candidate]:
@@ -297,3 +304,45 @@ def _needs_quotes(text: str) -> bool:
 def _quoted(text: str, quote: str) -> str:
     escaped = text.replace(_ESCAPE, _ESCAPE * 2).replace(quote, _ESCAPE + quote)
     return f"{quote}{escaped}{quote}"
+
+
+# --- what a second dialect shares (RADD-1429: timelogging's worklog bar) -------
+# Ranking, quoting and the operator list are properties of the LANGUAGE, not of
+# work items; the worklog dialect completes through these rather than keeping a
+# copy that would drift.
+
+
+def rank_suggestions(items: list[Suggestion], partial: str) -> list[Suggestion]:
+    """Order ready-made suggestions the way `_assemble` orders candidates: a
+    prefix match (on the value or the label) before a substring match, the given
+    order within a rank; no match on either drops the entry. An empty partial
+    keeps the list as given, so a dialect's leading sentinel stays first."""
+    if not partial:
+        return items
+    needle = partial.lower()
+    ranked: list[tuple[int, int, Suggestion]] = []
+    for index, item in enumerate(items):
+        ranks = [
+            rank
+            for text in (item.value, item.label or item.value)
+            if (rank := _text_match(text.lower(), needle)) is not None
+        ]
+        if ranks:
+            ranked.append((min(ranks), index, item))
+    ranked.sort(key=lambda entry: entry[:2])
+    return [item for _, _, item in ranked]
+
+
+def quote_value(text: str) -> str:
+    """A literal as the bar should insert it: quoted (and escaped) exactly when
+    the lexer would not read it back as one word — whitespace or punctuation
+    outside the word set, a keyword spelling, a bare sentinel."""
+    return _quoted(text, DEFAULT_QUOTE) if _needs_quotes(text) else text
+
+
+def operator_suggestions(ops: FieldOps) -> list[Suggestion]:
+    """The operator completions for one FieldOps table, as suggestions."""
+    return [
+        Suggestion(value=value, insert=value, label=value, detail=SuggestDetail.OPERATOR)
+        for value in operator_values(ops)
+    ]

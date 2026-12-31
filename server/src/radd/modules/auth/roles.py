@@ -3,17 +3,29 @@ sets are immutable (except the Baseline's), and only an unreferenced custom
 role may be deleted (409 otherwise)."""
 
 import uuid
+from collections.abc import Iterable
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from radd.exceptions import ConflictError, NotFoundError
+from radd.exceptions import ConflictError, ForbiddenError, NotFoundError
 from radd.kernel import changes
 from radd.modules.events import service as events
+from radd.modules.projects.models import Project
 
-from .models import Role
+from . import authz
+from .models import Role, User
 from .schemas import RoleCreate, RoleUpdate
-from .types import BUILTIN_ROLES, AuthEntity, AuthEvent, BuiltinRoleKey
+from .types import (
+    BUILTIN_ROLES,
+    AuthEntity,
+    AuthEvent,
+    BuiltinRoleKey,
+    expand_permissions,
+    relation_contains,
+    relations_held,
+    split_permission,
+)
 
 
 # --- pure guards (unit-tested) ---
@@ -37,6 +49,51 @@ def ensure_deletable(role: Role, *, referenced: bool) -> None:
             AuthEntity.ROLE,
             reason=f"role '{role.key}' is still assigned to members, teams, or instance-wide",
         )
+
+
+# --- delegation coverage (D14, RADD-826) — policy, so it lives here, not in a router ---
+
+
+def uncovered_atoms(actor_permissions: Iterable[str], role: Role) -> list[str]:
+    """The atoms of `role` a holder of `actor_permissions` does NOT cover, sorted.
+    Relation-qualified atoms compare by the lattice: holding item.update (@any)
+    covers granting item.update@own. Pure — the batch and the single check
+    below share it."""
+    held_set = frozenset(actor_permissions)
+    missing: list[str] = []
+    for atom in sorted(expand_permissions(set(role.permissions))):
+        base, relation = split_permission(atom)
+        held = relations_held(held_set, base)
+        if not any(relation_contains(h, relation) for h in held):
+            missing.append(atom)
+    return missing
+
+
+async def ensure_delegated_role_coverage(
+    session: AsyncSession, actor: User, role: Role, project: Project
+) -> None:
+    """D14 (RADD-826): a DELEGATE cannot hand out atoms they do not hold — and
+    the intersection is SCOPE-AWARE: "holds the atom at the scope of the grant
+    being made". A project admin granting within their project passes on their
+    project-scoped holdings; lacking an atom globally is not a refusal (without
+    this, delegation mostly refuses)."""
+    actor_permissions = await authz.effective_permissions(session, actor, project=project)
+    missing = uncovered_atoms(actor_permissions, role)
+    if missing:
+        shown = ", ".join(missing[:5]) + ("…" if len(missing) > 5 else "")
+        raise ForbiddenError(
+            f"'{role.key}' carries atoms you do not hold on {project.key}: {shown}"
+        )
+
+
+async def delegable_role_ids(
+    session: AsyncSession, actor: User, roles: Iterable[Role], project: Project
+) -> set[uuid.UUID]:
+    """The roles among `roles` the delegate may hand out on `project`: ONE
+    permission resolution for the whole list (RADD-1429 — the assignable-role
+    picker used to resolve the actor's permissions once per role)."""
+    actor_permissions = await authz.effective_permissions(session, actor, project=project)
+    return {role.id for role in roles if not uncovered_atoms(actor_permissions, role)}
 
 
 # --- roles ---

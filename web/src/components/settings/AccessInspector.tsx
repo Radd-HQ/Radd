@@ -152,6 +152,9 @@ function SourceLabel({ source, first }: { source: string; first: PermissionSourc
           granted to group {first.group_path?.length ? first.group_path.join(" ← ") : first.via_group}
         </span>
       ) : null}
+      {first?.via === "principal" && first.via_principal ? (
+        <span className="text-fg-faint"> granted to {first.via_principal}</span>
+      ) : null}
       {first && first.kind === "role" && first.scope !== "global" ? (
         <span className="text-fg-faint"> · {first.scope}-scoped</span>
       ) : null}
@@ -187,7 +190,9 @@ function atomTitle(atom: PermissionSource, source: string): string {
             ? atom.group_path?.length
               ? `Granted to the ${atom.via_group ?? "?"} group — you are a member ${atom.group_path.length - 1} level(s) down: ${atom.group_path.join(" ← ")}.`
               : `Granted to the ${atom.via_group ?? "?"} group (you are a direct member).`
-            : "";
+            : atom.via === "principal"
+              ? `Granted to ${atom.via_principal ?? "?"} — held because everyone in that set holds it.`
+              : "";
   return via ? `${base} ${via}` : base;
 }
 

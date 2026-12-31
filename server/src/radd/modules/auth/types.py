@@ -209,6 +209,17 @@ class GrantScopeKind(StrEnum):
     SPACE = "space"
 
 
+class GrantVia(StrEnum):
+    """HOW a role grant reached a person (the inspector's channel, RADD-833/1429):
+    held directly, carried by a team or a directory group, or held through one
+    of the two principal rows (Anyone, Signed-in users — spec 121)."""
+
+    GRANT = "grant"
+    TEAM = "team"
+    GROUP = "group"
+    PRINCIPAL = "principal"
+
+
 # --- scope: the ONE fact auth must know at import time (RADD-890) -------------
 # `PROJECT_PERMISSIONS` (and so the Manager role) is computed before any manifest
 # exists; `tests/test_permission_ownership.py` checks this copy against the owners.

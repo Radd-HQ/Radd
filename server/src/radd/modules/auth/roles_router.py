@@ -47,33 +47,7 @@ from .types import (
     permission_description_of,
     permission_parts,
     permission_scope_of,
-    relation_contains,
-    relations_held,
-    split_permission,
 )
-
-async def ensure_delegated_role_coverage(
-    session: AsyncSession, actor, role, project
-) -> None:
-    """D14 (RADD-826): a DELEGATE cannot hand out atoms they do not hold — and
-    the intersection is SCOPE-AWARE: "holds the atom at the scope of the grant
-    being made". A project admin granting within their project passes on their
-    project-scoped holdings; lacking an atom globally is not a refusal (without
-    this, delegation mostly refuses). Relation-qualified atoms compare by the
-    lattice: holding item.update (@any) covers granting item.update@own."""
-    actor_permissions = await authz.effective_permissions(session, actor, project=project)
-    missing: list[str] = []
-    for atom in sorted(expand_permissions(set(role.permissions))):
-        base, relation = split_permission(atom)
-        held = relations_held(actor_permissions, base)
-        if not any(relation_contains(h, relation) for h in held):
-            missing.append(atom)
-    if missing:
-        shown = ", ".join(missing[:5]) + ("…" if len(missing) > 5 else "")
-        raise ForbiddenError(
-            f"'{role.key}' carries atoms you do not hold on {project.key}: {shown}"
-        )
-
 
 async def _require_grant_delegate(
     session: AsyncSession,
@@ -93,7 +67,7 @@ async def _require_grant_delegate(
     await authz.require(session, user, atom, project=project)
     if role_id is not None:
         role = await roles.get_role(session, role_id)
-        await ensure_delegated_role_coverage(session, user, role, project)
+        await roles.ensure_delegated_role_coverage(session, user, role, project)
 
 
 role_router = APIRouter(prefix="/roles", tags=["roles"])
@@ -329,7 +303,7 @@ async def create_role_grant(
         for project_id in data.project_ids:
             project = await projects_service.get_project(session, project_id)
             await authz.require(session, user, Permission.MEMBER_CREATE, project=project)
-            await ensure_delegated_role_coverage(session, user, role, project)
+            await roles.ensure_delegated_role_coverage(session, user, role, project)
     # (project_id, space_id) pairs — at most one of each is ever set. No ids at
     # all means one instance-wide grant, which is the spec-87 behaviour.
     scopes: list[tuple[uuid.UUID | None, uuid.UUID | None]] = [

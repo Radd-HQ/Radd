@@ -200,12 +200,9 @@ async def timelog_batch(
     estimate / nothing logged" rather than "not allowed". Reuses the spec-76
     grouped-query seams — never per item."""
     item_map = await items_service.items_by_ids(session, list(dict.fromkeys(item_ids)))
-    projects: dict[uuid.UUID, Project] = {}
-    for item in item_map.values():
-        if item.project_id not in projects:
-            projects[item.project_id] = await projects_service.get_project(
-                session, item.project_id
-            )
+    projects: dict[uuid.UUID, Project] = await projects_service.projects_by_ids(
+        session, {item.project_id for item in item_map.values()}
+    )
     permissions = await authz.permissions_for_projects(
         session, actor, list(projects.values())
     )

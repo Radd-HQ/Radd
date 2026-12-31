@@ -16,7 +16,7 @@ from radd.modules.events import service as events
 
 from .models import GlobalRoleGrant, Role
 from .schemas import GlobalGrantEntry
-from .types import AuthEntity, AuthEvent, GrantScopeKind
+from .types import AuthEntity, AuthEvent, GrantScopeKind, GrantVia
 from radd.clock import utcnow
 
 
@@ -136,37 +136,48 @@ async def scoped_role_ids(
     return out
 
 
+#: One attributed grant: (row, via, carrier_name, carrier_group_id). The carrier
+#: is the team's or group's name, or the principal's (Anyone / Signed-in users).
+AttributedGrant = tuple[GlobalRoleGrant, GrantVia, str | None, uuid.UUID | None]
+
+
 async def attributed_rows_for_user(
     session: AsyncSession, user_id: uuid.UUID
-) -> "list[tuple[GlobalRoleGrant, str, str | None, uuid.UUID | None]]":
-    """Every grant reaching the user, each with the SUBJECT that carried it:
-    (row, via, carrier_name, carrier_group_id) where via ∈ grant|team|group
+) -> list[AttributedGrant]:
+    """Every LIVE grant reaching the user, each with the SUBJECT that carried it
     (RADD-833 — the inspector needs the carrier, and for groups the chain).
-    A row that matches through several channels is attributed once, in
-    direct → team → group order (the most legible carrier wins)."""
+
+    Built on the same subject condition and liveness clause enforcement uses
+    (RADD-1429): the inspector describes exactly the rules `granted_role_ids`
+    follows — an expired grant is absent the moment it passes, and a grant to
+    Anyone or Signed-in users is present, attributed to that principal. A row
+    that matches through several channels is attributed once, in direct →
+    principal → team → group order (the most legible carrier wins)."""
     from radd.modules.groups import service as groups  # deferred
     from radd.modules.teams import service as teams  # deferred
 
+    from .principals import PRINCIPAL_NAMES  # auth-internal; no cycle
+
     team_ids = await teams.user_team_ids(session, user_id)
     group_ids = await groups.user_group_ids(session, user_id)
-    condition = GlobalRoleGrant.user_id == user_id
-    if team_ids:
-        condition = condition | GlobalRoleGrant.team_id.in_(team_ids)
-    if group_ids:
-        condition = condition | GlobalRoleGrant.group_id.in_(group_ids)
-    rows = list((await session.execute(select(GlobalRoleGrant).where(condition))).scalars())
+    subject = await _subject_condition(session, user_id)
+    rows = list(
+        (await session.execute(select(GlobalRoleGrant).where(subject & _live()))).scalars()
+    )
     team_names = {t.id: t.name for t in (await teams.teams_by_ids(session, team_ids)).values()}
     group_names = {
         g.id: g.name for g in (await groups.groups_by_ids(session, group_ids)).values()
     }
-    out: list[tuple[GlobalRoleGrant, str, str | None, uuid.UUID | None]] = []
+    out: list[AttributedGrant] = []
     for row in rows:
         if row.user_id == user_id:
-            out.append((row, "grant", None, None))
+            out.append((row, GrantVia.GRANT, None, None))
+        elif row.user_id is not None and row.user_id in PRINCIPAL_NAMES:
+            out.append((row, GrantVia.PRINCIPAL, PRINCIPAL_NAMES[row.user_id], None))
         elif row.team_id is not None and row.team_id in team_ids:
-            out.append((row, "team", team_names.get(row.team_id), None))
+            out.append((row, GrantVia.TEAM, team_names.get(row.team_id), None))
         elif row.group_id is not None and row.group_id in group_ids:
-            out.append((row, "group", group_names.get(row.group_id), row.group_id))
+            out.append((row, GrantVia.GROUP, group_names.get(row.group_id), row.group_id))
     return out
 
 

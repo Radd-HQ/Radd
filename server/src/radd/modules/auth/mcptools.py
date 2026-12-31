@@ -18,11 +18,12 @@ from .types import Permission
 
 async def _list_users(session: AsyncSession, actor: User, args: Mapping[str, Any]) -> Any:
     await authz.require(session, actor, Permission.USER_MANAGE)
-    users = await auth_service.list_users(session, q=args.get("q") or None)
+    # RADD-1429: the limit is the query's, not a slice over every user row.
+    users = await auth_service.list_users(session, q=args.get("q") or None, limit=limit_arg(args))
     return [
         {"id": str(u.id), "email": u.email, "name": u.name, "active": u.active,
          "instance_role": u.instance_role, "source": u.source}
-        for u in users[: limit_arg(args)]
+        for u in users
     ]
 
 

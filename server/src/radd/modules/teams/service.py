@@ -335,6 +335,21 @@ async def stewarded_teams(session: AsyncSession, user_id: uuid.UUID) -> list[Tea
     return list(result.scalars())
 
 
+async def stewarded_team_ids(
+    session: AsyncSession, user_id: uuid.UUID, team_ids: Iterable[uuid.UUID]
+) -> set[uuid.UUID]:
+    """Of `team_ids`, the ones this person owns or manages — `is_team_steward`
+    over a set, in ONE query (RADD-1429)."""
+    ids = set(team_ids)
+    if not ids:
+        return set()
+    managed = select(TeamManager.team_id).where(TeamManager.user_id == user_id)
+    result = await session.scalars(
+        select(Team.id).where(Team.id.in_(ids), or_(Team.owner_id == user_id, Team.id.in_(managed)))
+    )
+    return set(result)
+
+
 async def is_team_steward(session: AsyncSession, user_id: uuid.UUID, team: Team) -> bool:
     """Does this person administer THIS team in their own right — as its owner or
     one of its managers? Callers combine this with the global `team.update` atom;

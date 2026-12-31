@@ -59,6 +59,13 @@ BUILTIN_ROWS: tuple[tuple[uuid.UUID, str, str, UserSource, InstanceRole], ...] =
 
 BUILTIN_IDS: frozenset[uuid.UUID] = frozenset(row[0] for row in BUILTIN_ROWS)
 
+#: Display name per principal id: what the inspector shows as the carrier of a
+#: grant held through Anyone or Signed-in users (RADD-1429). The Automation
+#: account is a built-in row but not a principal, so it is not here.
+PRINCIPAL_NAMES: dict[uuid.UUID, str] = {
+    row_id: name for row_id, _, name, _, _ in BUILTIN_ROWS if row_id in PRINCIPAL_IDS
+}
+
 
 def is_principal(user: User | None) -> bool:
     """One of the two principal rows (never a person)."""

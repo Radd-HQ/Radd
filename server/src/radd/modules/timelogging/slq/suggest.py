@@ -5,9 +5,17 @@ anything the item dialect learns is completable here the day it exists."""
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from radd.modules.auth import authz
+from radd.modules.auth import authz, service as auth_service
 from radd.modules.auth.models import User
-from radd.modules.items.slq.suggest import Suggestion, SuggestResponse, suggestions_for
+from radd.modules.auth.types import NON_PERSON_SOURCES
+from radd.modules.items.slq.suggest import (
+    Suggestion,
+    SuggestResponse,
+    operator_suggestions,
+    quote_value,
+    rank_suggestions,
+    suggestions_for,
+)
 from radd.modules.items.slq.suggest_context import SuggestContext, detect
 # One candidate cap, reused from the item dialect (RADD-897) — the three value
 # queries below used to carry three different inline numbers.
@@ -37,7 +45,7 @@ async def suggest_worklog(
         return SuggestResponse(
             context=SuggestContext.FIELD,
             replace_from=detection.replace_from,
-            suggestions=_rank(
+            suggestions=rank_suggestions(
                 [
                     Suggestion(value=f.value, insert=f.value, label=f.value, detail=FIELD_LABELS[f])
                     for f in WorklogField
@@ -61,22 +69,21 @@ async def suggest_worklog(
             context=SuggestContext.VALUE,
             replace_from=detection.replace_from,
             field=detection.field,
-            suggestions=_rank(await _values(session, actor, detection.field), detection.partial),
+            suggestions=rank_suggestions(
+                await _values(session, actor, detection.field), detection.partial
+            ),
         )
 
     if detection.context is SuggestContext.OPERATOR and detection.field:
         field = _worklog_field(detection.field)
-        ops = WORKLOG_OPS[field] if field else None
-        items = [Suggestion(value=op.value, insert=op.value, label=op.value, detail="") for op in (ops.compare if ops else ())]
-        if ops and ops.membership:
-            items.append(Suggestion(value="IN", insert="IN (", label="IN", detail=""))
-        if ops and ops.empty:
-            items.append(Suggestion(value="IS EMPTY", insert="IS EMPTY", label="IS EMPTY", detail=""))
+        # The item dialect's operator list for the field's op table — one spelling
+        # of IN / NOT IN / IS EMPTY / IS NOT EMPTY for both bars (RADD-1429).
+        items = operator_suggestions(WORKLOG_OPS[field]) if field else []
         return SuggestResponse(
             context=SuggestContext.OPERATOR,
             replace_from=detection.replace_from,
             field=detection.field,
-            suggestions=_rank(items, detection.partial),
+            suggestions=rank_suggestions(items, detection.partial),
         )
 
     return SuggestResponse(
@@ -137,19 +144,21 @@ async def _values(session: AsyncSession, actor: User, field_name: str) -> list[S
     the item dialect via the delegation, so they are absent here by design."""
     field = _worklog_field(field_name)
     if field is WorklogField.AUTHOR:
-        people = (
-            (await session.execute(select(User).where(User.active.is_(True)).limit(MAX_SUGGESTIONS)))
-            .scalars()
-            .all()
+        # People who can log time: active accounts that are neither a principal
+        # row nor a mail-provisioned requester (RADD-1429 — `anyone@principals.
+        # invalid` was offered as an author).
+        people = await auth_service.list_users(
+            session, active=True, sources_excluded=NON_PERSON_SOURCES, limit=MAX_SUGGESTIONS
         )
         return [Suggestion(value="me", insert="me", label="me", detail="You")] + [
-            Suggestion(value=u.email, insert=_quote(u.email), label=u.email, detail=u.name)
+            Suggestion(value=u.email, insert=quote_value(u.email), label=u.email, detail=u.name)
             for u in people
         ]
     if field is WorklogField.CATEGORY:
         cats = (await session.execute(select(WorkCategory).limit(MAX_SUGGESTIONS))).scalars().all()
         return [
-            Suggestion(value=c.name, insert=_quote(c.name), label=c.name, detail="") for c in cats
+            Suggestion(value=c.name, insert=quote_value(c.name), label=c.name, detail="")
+            for c in cats
         ]
     if field is WorklogField.PROJECT:
         # RADD-839: only projects the actor can read complete here.
@@ -163,21 +172,6 @@ async def _values(session: AsyncSession, actor: User, field_name: str) -> list[S
             Suggestion(value=p.key, insert=p.key, label=p.key, detail=p.name) for p in projects
         ]
     return []
-
-
-def _quote(text: str) -> str:
-    return f'"{text}"' if any(ch.isspace() for ch in text) else text
-
-
-def _rank(items: list[Suggestion], partial: str) -> list[Suggestion]:
-    """Prefix matches first, then substring — the item dialect's ordering, so the
-    two bars feel the same."""
-    if not partial:
-        return items
-    needle = partial.lower()
-    starts = [s for s in items if s.value.lower().startswith(needle)]
-    contains = [s for s in items if needle in s.value.lower() and s not in starts]
-    return starts + contains
 
 
 async def _actor_scope(session: AsyncSession, actor: User) -> SuggestScope:

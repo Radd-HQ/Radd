@@ -43,11 +43,10 @@ async def may_manage_user(session: AsyncSession, actor: User, user_id: uuid.UUID
     if actor.id == user_id or authz.is_instance_admin(actor):
         return True
     # A steward (owner/manager) of any team the subject belongs to may cover
-    # for them — the "forgot to log their vacation" case.
-    for team in await teams_service.teams_for_user(session, user_id):
-        if await teams_service.is_team_steward(session, actor.id, team):
-            return True
-    return False
+    # for them — the "forgot to log their vacation" case. One query over the
+    # subject's teams, not one per team (RADD-1429).
+    subject_teams = await teams_service.user_team_ids(session, user_id)
+    return bool(await teams_service.stewarded_team_ids(session, actor.id, subject_teams))
 
 
 async def may_manage_team(session: AsyncSession, actor: User, team: Team) -> bool:

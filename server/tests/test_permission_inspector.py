@@ -10,15 +10,17 @@ DB-backed; flushed, never committed.
 """
 
 import uuid
+from datetime import timedelta
 
 import pytest
 
+from radd.clock import utcnow
 from radd.modules.access import inspect as access_inspect, service as access_service
 from radd.modules.access.types import Access, GrantSubject
-from radd.modules.auth import authz, grants as auth_grants, roles as auth_roles
+from radd.modules.auth import authz, grants as auth_grants, principals, roles as auth_roles
 from radd.modules.auth.models import GlobalRoleGrant, User
 from radd.modules.auth.schemas import RoleCreate
-from radd.modules.auth.types import BuiltinRoleKey, InstanceRole
+from radd.modules.auth.types import BuiltinRoleKey, GrantVia, InstanceRole
 from radd.modules.fields import service as fields_service
 from radd.modules.fields.schemas import FieldDefinitionCreate
 from radd.modules.fields.types import FieldType
@@ -180,3 +182,53 @@ async def test_team_access_reports_project_and_global_grants(db, member):
     fields_section = next(s for s in sections if s.resource_type == "field")
     row = next(r for r in fields_section.rows if r.resource_id == str(definition.id))
     assert row.subject_type == "team" and row.subject_name == team.name
+
+
+# --- RADD-1429: the inspector follows the rules enforcement follows --------------
+
+
+async def test_an_expired_grant_is_not_a_source(db, member):
+    """`attributed_rows_for_user` built its own subject condition without the
+    liveness clause, so the inspector named an expired grant as the reason for
+    an atom `effective_permissions` no longer granted."""
+    project = await make_project(db, 'IN', "P")
+    role = await _role(db, "Lapsed", ["cycle.create"])
+    db.add(
+        GlobalRoleGrant(
+            project_id=project.id,
+            user_id=member.id,
+            role_id=role.id,
+            expires_at=utcnow() - timedelta(minutes=1),
+        )
+    )
+    await db.flush()
+
+    attributed = await auth_grants.attributed_rows_for_user(db, member.id)
+    assert not any(row.role_id == role.id for row, *_ in attributed)
+    sources = await authz.permission_sources(db, member, project=project)
+    held = await authz.effective_permissions(db, member, project=project)
+    assert not any(s.permission == "cycle.create" and s.kind == "role" for s in sources)
+    assert "cycle.create" not in held
+
+
+async def test_a_principal_grant_is_attributed_to_the_principal(db, member):
+    """A role granted to Signed-in users reaches every account (spec 121), and
+    the same query omitted it — the inspector could not explain an atom the
+    person demonstrably held. It now names the principal as the carrier."""
+    await principals.ensure_builtin_accounts(db)
+    project = await make_project(db, 'IN', "P")
+    role = await _role(db, "Contributors", ["item.create"])
+    db.add(
+        GlobalRoleGrant(project_id=project.id, user_id=principals.SIGNED_IN_ID, role_id=role.id)
+    )
+    await db.flush()
+
+    held = await authz.effective_permissions(db, member, project=project)
+    assert "item.create" in held
+    sources = await authz.permission_sources(db, member, project=project)
+    row = next(s for s in sources if s.permission == "item.create" and s.kind == "role")
+    assert row.via is GrantVia.PRINCIPAL and row.via_principal == "Signed-in users"
+    assert row.via_team is None and row.via_group is None
+    assert row.scope == "project" and row.role_id == role.id
+    # The inspector's subject set agrees with the resolvers.
+    assert role.id in await auth_grants.held_role_ids_anywhere(db, member.id)

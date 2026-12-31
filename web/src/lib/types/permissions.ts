@@ -142,13 +142,16 @@ export interface PermissionSource {
   role_id: string | null;
   /** Where the supplying grant applies: "global" | "project" | "space". */
   scope: string;
-  /** How the role reached the scope: membership | team | grant | attached. */
+  /** How the role reached the scope: grant | team | group | principal. */
   via: string | null;
   /** The team that carried it, when via === "team". */
   via_team: string | null;
   /** RADD-833: the carrying group + the nesting chain (granted → direct). */
   via_group?: string | null;
   group_path?: string[] | null;
+  /** RADD-1429: the principal that carried it — "Anyone" or "Signed-in users" —
+   * when via === "principal": held because everyone holds it. */
+  via_principal?: string | null;
   /** Project key / space name for team-view rows that span scopes. */
   scope_label: string | null;
 }

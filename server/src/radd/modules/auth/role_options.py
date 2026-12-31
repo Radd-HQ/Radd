@@ -4,7 +4,7 @@ from sqlalchemy import String, cast, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from radd.choices import ChoiceRead, page
-from . import authz
+from . import authz, roles
 from .models import Role, User
 from .types import BuiltinRoleKey
 
@@ -33,19 +33,14 @@ async def list_options(
             if project_id is None or space_id is not None:
                 return [], 0
             from radd.modules.projects import service as projects
-            from radd.exceptions import ForbiddenError
-            from .roles_router import ensure_delegated_role_coverage
 
             project = await projects.get_project(session, project_id)
             if not await authz.holds(session, actor, authz.Permission.MEMBER_CREATE, project=project):
                 return [], 0
-            allowed = []
-            for role in await session.scalars(select(Role)):
-                try:
-                    await ensure_delegated_role_coverage(session, actor, role, project)
-                except ForbiddenError:
-                    continue
-                allowed.append(role.id)
+            # RADD-1429: the delegate's permissions resolve once, not once per role.
+            allowed = await roles.delegable_role_ids(
+                session, actor, await roles.list_roles(session), project
+            )
             projection = projection.where(Role.id.in_(allowed))
     if key is not None:
         projection = projection.where(Role.key == key)

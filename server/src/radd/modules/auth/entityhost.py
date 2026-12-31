@@ -76,7 +76,9 @@ class AuthEntityHost:
         self, session: AsyncSession, user: Any, entity_key: str, rows: list[Any]
     ) -> list[Any]:
         """item.read on each row's project, then the RADD-817 relation narrowing
-        through the SYNC row gate. `relation_actor` is resolved lazily, once."""
+        through the SYNC row gate. `relation_actor` is resolved lazily, once; the
+        projects load and the permissions resolve ONCE for the page, not per row
+        (RADD-1429). A row whose project is gone is not visible."""
         from radd.modules.projects import service as projects_service
 
         entity_relations = registries.relations_for(entity_key)
@@ -84,10 +86,13 @@ class AuthEntityHost:
         # Relation sets already reported on in THIS call — the process-wide guard
         # inside the helper would still make it a dict scan per row.
         reported: set[frozenset[str]] = set()
+        projects = await projects_service.projects_by_ids(
+            session, {obj.project_id for obj in rows}
+        )
+        permissions = await authz.permissions_for_projects(session, user, list(projects.values()))
         visible = []
         for obj in rows:
-            project = await projects_service.get_project(session, obj.project_id)
-            perms = await authz.effective_permissions(session, user, project=project)
+            perms = permissions.get(obj.project_id, frozenset())
             if not authz.holds_base(perms, authz.Permission.ITEM_READ):
                 continue
             relations = authz.relations_held(perms, authz.Permission.ITEM_READ)
