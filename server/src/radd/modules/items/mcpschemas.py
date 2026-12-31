@@ -252,8 +252,9 @@ def update_item_schema(
             **_item_write_properties(custom_field_properties or {}),
             "description_append": {
                 "type": "string",
-                "description": "Markdown added to the end of the stored description; "
-                "send only the new text. Not combined with description.",
+                "description": "Markdown added to the end of the stored description as a new "
+                "paragraph; begin it with a newline to continue the last block instead. "
+                "Not combined with description.",
             },
             "description_replace": {
                 "type": "object",

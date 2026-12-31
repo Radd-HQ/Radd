@@ -52,6 +52,13 @@ async def test_append_keeps_the_stored_text(db):
     assert await _stored(db, key) == BODY + "\nlast\n"
 
 
+@pytest.mark.parametrize("stored", ["ends mid-sentence", "one newline\n", "blank line\n\n"])
+async def test_append_starts_a_new_paragraph(db, stored):
+    admin, key = await _item(db, stored)
+    await mcptools._update_item(db, admin, {"key": key, "description_append": "New text."})
+    assert await _stored(db, key) == stored.rstrip("\n") + "\n\nNew text."
+
+
 async def test_replace_swaps_one_passage(db):
     admin, key = await _item(db)
     args = {"key": key, "description_replace": {"old": "- [ ] first", "new": "- [x] first"}}
@@ -78,7 +85,7 @@ async def test_replace_then_append_in_one_call(db):
             "description_append": "end",
         },
     )
-    assert await _stored(db, key) == BODY.replace("second", "2nd") + "end"
+    assert await _stored(db, key) == BODY.replace("second", "2nd") + "\nend"
 
 
 async def test_an_empty_description_can_be_appended_to(db):
@@ -185,4 +192,4 @@ async def test_a_patch_is_applied_through_the_dispatcher(db):
     admin, key = await _item(db)
     applied = await _call(db, admin, {"key": key, "description_append": "ok"})
     assert applied["isError"] is False
-    assert await _stored(db, key) == BODY + "ok"
+    assert await _stored(db, key) == BODY + "\nok"

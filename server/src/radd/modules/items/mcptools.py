@@ -275,8 +275,13 @@ def _patch_description(current: str, args: Mapping[str, Any]) -> str:
             raise ValueError("description_replace: old text occurs more than once in the "
                              "description. Add surrounding text to make it unique.")
         text = text[:first] + new + text[first + len(old):]
-    if args.get("description_append") is not None:
-        text += str(args["description_append"])
+    addition = args.get("description_append")
+    if addition:
+        # A new paragraph unless the caller starts the line itself: text glued onto the last
+        # sentence, or swallowed by a list or fence that ends the body, is never what was meant.
+        if text and not addition.startswith("\n"):
+            text += "\n" * max(0, 2 - (len(text) - len(text.rstrip("\n"))))
+        text += addition
     return text
 
 
