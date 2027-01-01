@@ -29,7 +29,7 @@
     "@radd/plugin-sdk": "*",
     "@tanstack/react-query": "^5.109.0",
     "@tanstack/react-router": "^1.172.1",
-    "@xyflow/react": "^12.11.2",
+    "@xyflow/react": "^13.1.0",
     "lucide-react": "^1.96.0",
     "mermaid": "^12.4.1",
     "react": "^19.3.1",
